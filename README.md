@@ -39,11 +39,12 @@ automatically. Touch down early on the runway for a longer rollout and a fuller 
 | ↑ ↓ | Climb / dive (altitude) |
 | SPACE | Machine guns (they overheat — watch the GUNS bar) |
 | B | Drop bombs (hold to walk a stick of bombs across a target) |
+| Z | Zoom in on your plane for 3 seconds (you keep flying) |
 | M | Mute sound effects |
 | N | Mute music |
 | F | Fullscreen |
 
-On phones and tablets a **virtual joystick** (left) and fire/bomb buttons (right)
+On phones and tablets a **virtual joystick** (left) and fire/bomb/zoom buttons (right)
 appear automatically — drag the stick to steer and climb/dive.
 
 **Mechanics carried over from the original:**

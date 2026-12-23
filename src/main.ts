@@ -551,6 +551,7 @@ function wireTouch(): void {
   };
   bindButton('fireBtn', ' ');
   bindButton('bombBtn', 'b');
+  bindButton('zoomBtn', 'z');
 }
 
 // Fixed-ish timestep loop with a delta clamp so tab-switches don't teleport things.

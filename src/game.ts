@@ -113,6 +113,10 @@ function animateEnemyParts(a: PlaneModel, wobble: number): void {
 }
 
 const WORLD_SPEED = 65;   // ground scroll speed, units/s
+const ZOOM = 5;             // Z key: how much bigger the plane gets on screen
+const ZOOM_IN = 0.45;       // seconds to close in, hold, and pull back out
+const ZOOM_HOLD = 3;
+const ZOOM_OUT = 0.7;
 const PLAYER_Z = -48;     // plane sits well ahead of the camera so bomb impacts land mid-screen
 const MAX_ALT = 38;
 const MIN_SAFE_ALT = 0.6; // below this off-runway = crash
@@ -339,6 +343,9 @@ export class Game {
   private lastSkyD = -1;
   private lastDusk = -1;
   private photo = false;
+  /** Seconds into the close-up, or -1 when the camera is in its normal place. */
+  private zoomT = -1;
+  private zoomKeyDown = false;
   private photoYaw = 0.6;
   private photoPitch = 0.45;
   private photoDist = 55;
@@ -699,6 +706,7 @@ export class Game {
     this.particles = [];
     this.flashes = [];
 
+    this.zoomT = -1;
     this.alt = 15;
     this.fuel = 100;
     this.bombsLeft = this.maxBombs;
@@ -2135,6 +2143,37 @@ export class Game {
     this.cameraRoll = THREE.MathUtils.damp(this.cameraRoll, -this.player.rotation.z * 0.35, 4, dt);
     this.camera.up.set(Math.sin(this.cameraRoll), Math.cos(this.cameraRoll), 0);
     this.camera.lookAt(p.x * 0.7, 2 + p.y * 0.35, -90);
+    this.applyZoom(dt);
+  }
+
+  /** Z key: swoop in on the plane, hold for a few seconds, and pull back out. Flying carries on throughout. */
+  private applyZoom(dt: number): void {
+    // Edge-triggered from the key set, so the touch button works and holding Z does not loop.
+    const down = this.keys.has('z');
+    if (down && !this.zoomKeyDown && this.zoomT < 0 && this.state === 'playing') this.zoomT = 0;
+    this.zoomKeyDown = down;
+    if (this.zoomT < 0) return;
+    this.zoomT += dt;
+    const left = ZOOM_IN + ZOOM_HOLD + ZOOM_OUT - this.zoomT;
+    if (left <= 0) {
+      this.zoomT = -1;
+      return;
+    }
+    const k = THREE.MathUtils.smoothstep(Math.min(this.zoomT / ZOOM_IN, left / ZOOM_OUT), 0, 1);
+
+    const cam = this.camera;
+    const p = this.player.position;
+    const back = cam.position.clone().sub(p);
+    const dist = back.length();
+    // Size on screen goes with depth along the view axis, so that is what gets divided by ZOOM.
+    const depth = -back.dot(cam.getWorldDirection(new THREE.Vector3()));
+    // On narrow (portrait) screens stop where the wings still fit.
+    const fit = 20 / (2 * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * cam.aspect);
+    const near = Math.min(dist, Math.max(depth / ZOOM, fit));
+    const wide = cam.quaternion.clone();
+    cam.position.copy(p).addScaledVector(back, Math.pow(near / dist, k)); // even-looking growth
+    cam.lookAt(p);
+    cam.quaternion.slerpQuaternions(wide, cam.quaternion.clone(), k);
   }
 
   // ------------------------------------------------------------- damage
