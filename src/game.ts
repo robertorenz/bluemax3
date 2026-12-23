@@ -867,6 +867,7 @@ export class Game {
     for (const w of a.wingHalves ?? []) {
       w.rotation.z = (w.userData.baseRz as number) + (w.userData.side as number) * c.flex;
     }
+    for (const w of a.warp ?? []) w.morphTargetInfluences![0] = (-(w.userData.side as number) * c.ail) / 0.45;
     // The nose lags the bank a little, like a real turn entry.
     this.player.rotation.y = flying ? c.yaw : THREE.MathUtils.damp(this.player.rotation.y, 0, 6, dt);
     const spin = Math.min(1, this.speedFactor);

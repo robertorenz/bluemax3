@@ -57,6 +57,7 @@ for (const name of readdirSync(dir)) {
   const keep = previous[id] ?? {};
   manifest[id] = {
     file,
+    ...(keep.enabled === false ? { enabled: false } : {}),
     rotY: keep.rotY ?? example[id]?.rotY ?? 0,
     ...(keep.scale != null ? { scale: keep.scale } : {}),
     ...(keep.x != null ? { x: keep.x } : {}),

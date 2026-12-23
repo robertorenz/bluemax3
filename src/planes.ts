@@ -28,12 +28,12 @@ export type PlaneType = string;
  */
 export const PLANES: PlaneDef[] = [
   { id: 'eindecker', label: 'Fokker Eindecker', year: 1915, desc: 'Fast steering, weak climb',
-    form: { fuselage: 'box', nose: 'flat', nation: 'de', dihedral: 0.02, guns: true, era: 'ww1', livery: 'linen', tail: 'comma',
+    form: { airframe: 'eindecker', fuselage: 'box', nose: 'flat', nation: 'de', dihedral: 0.02, guns: true, era: 'ww1', livery: 'linen', tail: 'comma',
       wings: [{ y: 0.95, span: 10.8, chord: 2.1 }] },
     steer: 58, climb: 11.5, dive: 20, bombs: 30, gunMs: 150,
     body: 0xb8a878, wing: 0xd6c79a, detail: 0x6b5f47, xp: 0 },
   { id: 'camel', label: 'Sopwith Camel', year: 1917, desc: 'Balanced and agile',
-    form: { fuselage: 'box', nose: 'radial', struts: 'quad', canopy: 'hump', nation: 'uk', guns: true,
+    form: { airframe: 'camel', fuselage: 'box', nose: 'radial', struts: 'quad', canopy: 'hump', nation: 'uk', guns: true,
       era: 'ww1', livery: 'pc10', tail: 'rounded', finScale: 0.62,
       wings: [{ y: 1.95, span: 9, chord: 1.9 }, { y: 0.3, span: 8, chord: 1.7 }] },
     steer: 48, climb: 14.5, dive: 17, bombs: 30, gunMs: 150,

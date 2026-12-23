@@ -101,6 +101,23 @@ The hangar menu has a **MODELS** switch with three looks for every aircraft
 | **Detailed** | Airframes lofted from real cross-sections and airfoil profiles: rounded fuselages, elliptical / tapered / rounded-tip wings with dihedral and sweep, proper fins and rudders, radial engines with visible cylinders, spinners, exposed inline cylinder heads and exhaust stacks, framed or bubble canopies with a pilot inside, V-strut undercarriages, spats, interplane and cabane struts with rigging wires. Skins are painted procedurally: doped-fabric rib tapes or panel lines, and period-correct roundels, crosses, stars, fin flashes and rudder stripes. |
 | **Photoreal** | The same airframes in their historical liveries: PC10 over clear-doped linen on the Camel, Bristol and Triplane, Fokker streaked dope on the Dr.I, printed five-colour lozenge on the D.VII, varnished plywood on the Albatros, French five-colour camouflage on the SPAD, RAF Dark Earth / Dark Green with Sky undersides, tail band and squadron codes on the Spitfire and Gladiator, Luftwaffe splinter with mottled flanks and a yellow nose on the Bf 109, late-war RLM 81/82 on the Me 262 and Ho 229, olive drab over neutral grey on the P-40 and P-38, bare metal with invasion stripes on the Mustang, Navy tri-colour on the Avenger, Soviet green over blue on the I-16. Over that: sun-faded mottle, panel lines and rivet rows baked into normal maps, exhaust staining, chipped leading edges, roughness/metalness maps and sky reflections on canopies and bare metal. Heavier on the GPU; skins are built once and cached. |
 
+**Scratch-built aircraft.** The Fokker Eindecker and Sopwith Camel have their own
+hand-modelled airframes (`src/aircraft/scratch/`), used by both the detailed and
+photoreal styles in place of the generic builder. They are laid out in metres from
+the real types' dimensions, still entirely in code with no asset files:
+
+- **Fokker E.III** — shoulder wing braced from a pylon and a lower frame, horseshoe
+  cowl in engine-turned aluminium, all-moving comma rudder and tailplane, 1915-style
+  iron crosses. It has no ailerons, so the wings visibly *warp* in a turn, as the
+  real one's did.
+- **Sopwith F.1 Camel** — flat top wing over a dihedralled lower wing, gun hump with
+  twin Vickers, ply cockpit panels, PC10 over clear-doped linen, ailerons on both wings.
+
+Both have fabric that sags between the ribs, an open cockpit with a pilot and
+instruments, and a finned rotary engine that spins with the propeller. `paint.ts`
+and `kit.ts` in that folder hold the shared painting and geometry tools for
+building more; a plane opts in with `airframe` in `src/planes.ts`.
+
 In the detailed and photoreal styles the planes also *move* like aircraft:
 ailerons, elevators and rudder deflect with your inputs, the nose lags into a
 turn, wings flex under a pull-up, the propeller blurs into a disc at speed,
@@ -121,7 +138,8 @@ A loaded model is fitted automatically: its wingspan is laid along x, the nose
 turned toward −z (the fin is taken as the tall end), then it is scaled to the
 procedural airframe's span and centred on it. If the guess is wrong, add
 `rotY` (radians) to the entry — `3.1416` for backwards, `1.5708` or `-1.5708`
-for sideways — and `scale`, `x`, `y`, `z` to fine-tune. Anything missing falls
+for sideways — and `scale`, `x`, `y`, `z` to fine-tune. Set `"enabled": false` to
+keep a model's files but fly the built-in one. Anything missing falls
 back to the procedural build. The swap happens when the download finishes, so a
 big model appears a few seconds into the first flight.
 

@@ -1,5 +1,7 @@
 import { makePlaneClassic, makeEnemyBomberClassic } from './classic';
 import { makePlaneDetailed, makeEnemyBomberDetailed } from './detailed';
+import { makeEindecker } from './scratch/eindecker';
+import { makeCamel } from './scratch/camel';
 import { clearSkinCache, setSkinCaching } from './skins';
 import { upgradeToRealModel, rememberFit } from './gltf';
 import type { PlaneForm, PlaneModel, PlaneShape, PlaneStyle } from './types';
@@ -42,7 +44,9 @@ export function makePlane(
 ): PlaneModel {
   const s = override ?? style;
   if (s === 'classic') return makePlaneClassic(form, body, wing, detail);
-  const model = makePlaneDetailed(form, body, wing, detail, s);
+  const model = form.airframe === 'eindecker' ? makeEindecker(s)
+    : form.airframe === 'camel' ? makeCamel(s)
+      : makePlaneDetailed(form, body, wing, detail, s);
   if (s === 'photoreal' && id) {
     rememberFit(model);
     upgradeToRealModel(id, model);

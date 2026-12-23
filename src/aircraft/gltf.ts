@@ -19,6 +19,8 @@ import type { PlaneModel } from './types';
  */
 export interface RealModelEntry {
   file: string;
+  /** Set false to keep the file but fly the built-in model. */
+  enabled?: boolean;
   scale?: number;
   rotY?: number;
   x?: number;
@@ -145,7 +147,7 @@ export function fitModel(inst: THREE.Object3D, fit: THREE.Box3, entry: Partial<R
 export function upgradeToRealModel(id: string, model: PlaneModel): void {
   void realModelManifest().then(async (m) => {
     const entry = m?.[id];
-    if (!entry) return;
+    if (!entry || entry.enabled === false) return;
     const scene = await loadScene(entry);
     if (!scene) return;
     const fit = (model.group.userData.fitBox as THREE.Box3 | undefined) ?? new THREE.Box3().setFromObject(model.group);

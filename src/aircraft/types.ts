@@ -62,6 +62,7 @@ export interface PlaneForm {
   wires?: boolean;                     // rigging wires between the wings
   length?: number;                     // fuselage length scale
   livery?: Livery;                     // photoreal paint scheme
+  airframe?: 'eindecker' | 'camel';    // scratch-built model that replaces the generic builder
 }
 
 /** A built aircraft plus its animatable parts. Absent parts mean "not on this airframe". */
@@ -85,4 +86,6 @@ export interface PlaneModel {
   muzzles?: THREE.Object3D[];
   /** Wing half groups (userData.side = -1 | 1) for a touch of flex under load. */
   wingHalves?: THREE.Object3D[];
+  /** Wing-warping skins (userData.side = -1 | 1): morph influence +1 raises that tip's trailing edge. */
+  warp?: THREE.Mesh[];
 }

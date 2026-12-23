@@ -884,7 +884,7 @@ export function environment(): THREE.Texture {
 let shared: Partial<Record<string, THREE.Material>> = {};
 let discTex: THREE.Texture | null = null;
 
-function sharedMat(key: string, make: () => THREE.Material): THREE.Material {
+export function sharedMat(key: string, make: () => THREE.Material): THREE.Material {
   let m = shared[key];
   if (!m) {
     m = make();
@@ -894,7 +894,14 @@ function sharedMat(key: string, make: () => THREE.Material): THREE.Material {
   return m;
 }
 
-function discTexture(): THREE.Texture {
+/** Plain untextured PBR material lit by the painted sky. */
+export function plainMat(color: number, roughness: number, metalness: number): THREE.MeshStandardMaterial {
+  return new THREE.MeshStandardMaterial({
+    color, roughness, metalness, envMap: environment(), envMapIntensity: metalness > 0.5 ? 1 : 0.4,
+  });
+}
+
+export function discTexture(): THREE.Texture {
   const S = 256;
   const el = document.createElement('canvas');
   el.width = S; el.height = S;
@@ -910,7 +917,7 @@ function discTexture(): THREE.Texture {
   return new THREE.CanvasTexture(el);
 }
 
-function flashTexture(): THREE.Texture {
+export function flashTexture(): THREE.Texture {
   const S = 128;
   const el = document.createElement('canvas');
   el.width = S; el.height = S;
@@ -995,6 +1002,22 @@ export function getSkins(o: SkinOpts): SkinSet {
   return set;
 }
 
+type PaintSet = Record<string, THREE.Material>;
+const paintCache = new Map<string, PaintSet>();
+
+/**
+ * Painted materials for a scratch-built airframe, cached per style. `make` gets
+ * the texture scale: thumbnail builds bypass the cache and paint at a quarter size.
+ */
+export function paintedSet<T extends PaintSet>(key: string, make: (scale: number) => T): T {
+  if (!caching) return make(0.25);
+  const hit = paintCache.get(key);
+  if (hit) return hit as T;
+  const set = make(1);
+  paintCache.set(key, set);
+  return set;
+}
+
 /** Free textures for a skin set that is not cached (thumbnail builds). */
 export function disposeSkins(set: SkinSet): void {
   for (const m of [set.body, set.wing, set.wingPlain, set.fin]) {
@@ -1015,5 +1038,15 @@ export function disposeSkins(set: SkinSet): void {
 export function clearSkinCache(): void {
   for (const set of cache.values()) disposeSkins(set);
   cache.clear();
+  for (const set of paintCache.values()) {
+    for (const m of Object.values(set)) {
+      const p = m as THREE.MeshStandardMaterial;
+      p.map?.dispose();
+      p.normalMap?.dispose();
+      p.roughnessMap?.dispose();
+      p.dispose();
+    }
+  }
+  paintCache.clear();
   shared = {};
 }
