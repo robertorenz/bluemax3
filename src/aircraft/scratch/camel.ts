@@ -60,6 +60,12 @@ const RUDDER: Pt[] = [
   [POST + 0.012, -0.2, 1], [POST + 0.012, 0.7, 1], [POST + 0.17, 0.72], [POST + 0.4, 0.6], [POST + 0.55, 0.33], [POST + 0.53, 0.05], [POST + 0.36, -0.17], [POST + 0.16, -0.24],
 ];
 
+/** The layout, shared with the low-poly classic version. */
+export const F1 = {
+  SCALE, OFFSET, POST, TIP, CHORD, LE_U, LE_L, Y_U, Y_L, DIHEDRAL, AILERON, STRUT_X, COCKPIT_Z, body, lead, trail,
+  HINGE_Z, TAIL_Y, STAB, ELEV, FIN, RUDDER,
+};
+
 const PC10 = '#62562f';
 const PC10_TAPE = '#7b6e42';
 const LINEN = '#d2c090';

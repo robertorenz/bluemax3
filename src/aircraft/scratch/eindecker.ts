@@ -51,6 +51,11 @@ const RUDDER: Pt[] = [
   [LEN + 0.03, 1.08], [LEN - 0.25, 0.97], [LEN - 0.37, 0.72], [LEN - 0.3, 0.48], [LEN - 0.12, 0.36], [LEN + 0.01, 0.33, 1],
 ];
 
+/** The layout, shared with the low-poly classic version. */
+export const E3 = {
+  SCALE, OFFSET, LEN, TIP, LE, CHORD, WING_Y, COCKPIT_Z, body, zLE, zTE, ELEV_Z, ELEV, RUDDER, WARP: 0.34,
+};
+
 const LINEN = '#d3c194';
 const TAPE = '#e6d8b2';
 
@@ -201,7 +206,7 @@ export function makeEindecker(tier: Tier): PlaneModel {
   const wings: Wing[] = ([-1, 1] as const).map((side) => {
     const w = fabricWing({
       side, zLE, zTE, y: (x) => WING_Y + x * 0.012, ribs: RIBS, tip: TIP, thick: 0.062, camber: 0.052,
-      uv: (x, z, up) => (up ? R.wTop : R.wBot).uv(x, -z), upper: M.wing, lower: M.wing, warp: 0.34,
+      uv: (x, z, up) => (up ? R.wTop : R.wBot).uv(x, -z), upper: M.wing, lower: M.wing, warp: E3.WARP,
     });
     for (const m of w.warp) m.userData.side = side;
     a.add(w.group);

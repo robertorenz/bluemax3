@@ -2,6 +2,7 @@ import { makePlaneClassic, makeEnemyBomberClassic } from './classic';
 import { makePlaneDetailed, makeEnemyBomberDetailed } from './detailed';
 import { makeEindecker } from './scratch/eindecker';
 import { makeCamel } from './scratch/camel';
+import { makeEindeckerClassic, makeCamelClassic } from './scratch/classic';
 import { clearSkinCache, setSkinCaching } from './skins';
 import { upgradeToRealModel, rememberFit } from './gltf';
 import type { PlaneForm, PlaneModel, PlaneShape, PlaneStyle } from './types';
@@ -12,7 +13,7 @@ export { setSkinCaching, clearSkinCache };
 const STYLE_KEY = 'bluemax-style';
 
 export const PLANE_STYLES: { id: PlaneStyle; label: string; desc: string }[] = [
-  { id: 'classic', label: 'Classic', desc: 'The original low-poly blocks' },
+  { id: 'classic', label: 'Classic', desc: 'Low-poly shapes in flat colours' },
   { id: 'detailed', label: 'Detailed', desc: 'Lofted airframes, painted markings, working control surfaces' },
   { id: 'photoreal', label: 'Photoreal', desc: 'Weathered PBR skins, rivets, reflections (heavier)' },
 ];
@@ -43,7 +44,11 @@ export function makePlane(
   form: PlaneForm, body: number, wing: number, detail: number, id?: string, override?: PlaneStyle,
 ): PlaneModel {
   const s = override ?? style;
-  if (s === 'classic') return makePlaneClassic(form, body, wing, detail);
+  if (s === 'classic') {
+    if (form.airframe === 'eindecker') return makeEindeckerClassic();
+    if (form.airframe === 'camel') return makeCamelClassic();
+    return makePlaneClassic(form, body, wing, detail);
+  }
   const model = form.airframe === 'eindecker' ? makeEindecker(s)
     : form.airframe === 'camel' ? makeCamel(s)
       : makePlaneDetailed(form, body, wing, detail, s);

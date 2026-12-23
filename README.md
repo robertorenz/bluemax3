@@ -98,13 +98,13 @@ The hangar menu has a **MODELS** switch with three looks for every aircraft
 
 | Style | What you get |
 |-------|--------------|
-| **Classic** | The original low-poly block models. |
+| **Classic** | Low-poly models in flat colours. The Eindecker and Camel are laid out from the same dimensions as their detailed versions; the rest are the original blocks. |
 | **Detailed** | Airframes lofted from real cross-sections and airfoil profiles: rounded fuselages, elliptical / tapered / rounded-tip wings with dihedral and sweep, proper fins and rudders, radial engines with visible cylinders, spinners, exposed inline cylinder heads and exhaust stacks, framed or bubble canopies with a pilot inside, V-strut undercarriages, spats, interplane and cabane struts with rigging wires. Skins are painted procedurally: doped-fabric rib tapes or panel lines, and period-correct roundels, crosses, stars, fin flashes and rudder stripes. |
 | **Photoreal** | The same airframes in their historical liveries: PC10 over clear-doped linen on the Camel, Bristol and Triplane, Fokker streaked dope on the Dr.I, printed five-colour lozenge on the D.VII, varnished plywood on the Albatros, French five-colour camouflage on the SPAD, RAF Dark Earth / Dark Green with Sky undersides, tail band and squadron codes on the Spitfire and Gladiator, Luftwaffe splinter with mottled flanks and a yellow nose on the Bf 109, late-war RLM 81/82 on the Me 262 and Ho 229, olive drab over neutral grey on the P-40 and P-38, bare metal with invasion stripes on the Mustang, Navy tri-colour on the Avenger, Soviet green over blue on the I-16. Over that: sun-faded mottle, panel lines and rivet rows baked into normal maps, exhaust staining, chipped leading edges, roughness/metalness maps and sky reflections on canopies and bare metal. Heavier on the GPU; skins are built once and cached. |
 
 **Scratch-built aircraft.** The Fokker Eindecker and Sopwith Camel have their own
-hand-modelled airframes (`src/aircraft/scratch/`), used by both the detailed and
-photoreal styles in place of the generic builder. They are laid out in metres from
+hand-modelled airframes (`src/aircraft/scratch/`), used by every style in place of
+the generic builders (`classic.ts` there holds the low-poly pair). They are laid out in metres from
 the real types' dimensions, still entirely in code with no asset files:
 
 - **Fokker E.III** — shoulder wing braced from a pylon and a lower frame, horseshoe
