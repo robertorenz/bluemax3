@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeStatics, stat } from '../loft';
 import type { PlaneModel } from '../types';
 import { E3 } from './eindecker';
+import { layers, type Insignia } from './insignia';
 import { F1 } from './camel';
 import { V, hinged, mirrorX, muzzleFlash, rigging, type Pt, type SectionFn } from './kit';
 
@@ -62,11 +63,12 @@ function ring(at: SectionFn, z: number): [number, number][] {
   });
 }
 
-export function hull(at: SectionFn, zs: number[], mat: THREE.Material): THREE.Mesh {
+/** Facets `from`..`to` run spine to keel: 0-3 are the top and flank, 3-5 the belly. */
+export function hull(at: SectionFn, zs: number[], mat: THREE.Material, from = 0, to = 5): THREE.Mesh {
   const quads: THREE.Vector3[][] = [];
   for (let i = 0; i < zs.length - 1; i++) {
     const a = ring(at, zs[i]), b = ring(at, zs[i + 1]);
-    for (let j = 0; j < a.length - 1; j++) {
+    for (let j = from; j < to; j++) {
       for (const s of [1, -1]) {
         const q = [V(s * a[j][0], a[j][1], zs[i]), V(s * b[j][0], b[j][1], zs[i + 1]), V(s * b[j + 1][0], b[j + 1][1], zs[i + 1]), V(s * a[j + 1][0], a[j + 1][1], zs[i])];
         quads.push(s > 0 ? q : q.reverse());
@@ -101,12 +103,15 @@ export function flank(a: THREE.Object3D, at: SectionFn, z0: number, z1: number, 
 
 export interface Plan { side: -1 | 1; zLE: (x: number) => number; zTE: (x: number) => number; y: (x: number) => number; thick: number; /** Full chord, when a slab covers only part of the span. */ chord?: number }
 
+/** Depth of a slab at span x: it thins with the chord. */
+export const depthAt = (d: Plan, x: number, full = d.chord ?? 1): number => d.thick * Math.min(1, (d.zTE(x) - d.zLE(x)) / full + 0.15);
+
 /** Chamfered slab between span stations: a flat top for the insignia, with bevelled leading and trailing edges. */
 export function slab(d: Plan, xs: number[], f0: number, f1: number, top: THREE.Material, under: THREE.Material): THREE.Mesh[] {
   const full = d.chord ?? d.zTE(xs[0]) - d.zLE(xs[0]);
   const section = (x: number): { up: THREE.Vector3[]; lo: THREE.Vector3[] } => {
     const le = d.zLE(x), c = d.zTE(x) - le;
-    const t = d.thick * Math.min(1, c / full + 0.15);
+    const t = depthAt(d, x, full);
     const at = (f: number, h: number) => V(d.side * x, d.y(x) + h * t, le + f * c);
     const h = (f: number) => (f <= 0 || f >= 1 ? 0.35 : 1);
     const fs = [f0, ...[0.1, 0.86].filter((f) => f > f0 && f < f1), f1];
@@ -137,7 +142,7 @@ function disc(r: number, y: number, seg: number, mat: THREE.Material): THREE.Mes
 
 // ---------------------------------------------------------------- outlines
 
-const shapeOf = (pts: [number, number][]) => new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
+export const shapeOf = (pts: [number, number][]) => new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
 
 /** Slab tail surface straight through its outline points; 'h' reads (x, z), 'v' reads (z, y). */
 export function plate(pts: Pt[], plane: 'h' | 'v', thick: number, o: THREE.Vector3, mat: THREE.Material): THREE.Mesh {
@@ -180,10 +185,9 @@ const roundShape = (u: number, v: number, r: number) => {
   return s;
 };
 
-/** National insignia as stacked flat shapes, bottom first. */
-export function emblem(nation: 'de' | 'fr', u: number, v: number, r: number): [THREE.Shape, number][] {
-  if (nation === 'de') return [[squareShape(u, v, r * 1.08), C.white], [crossShape(u, v, r), C.black]];
-  return [[roundShape(u, v, r), C.red], [roundShape(u, v, r * 0.66), C.white], [roundShape(u, v, r * 0.33), 0x2f4f86]];
+/** National insignia as stacked flat shapes, bottom first; `up` = -1 where v runs aft. */
+export function emblem(kind: Insignia, u: number, v: number, r: number, up: 1 | -1 = 1): [THREE.Shape, number][] {
+  return layers(kind, r).map((l) => [shapeOf(l.pts.map(([x, y]) => [u + x, v + y * up])), l.hex]);
 }
 
 /** Lay a flat (x, z) shape on a wing. */
@@ -192,7 +196,7 @@ export function stamp(shape: THREE.Shape, d: Plan, up: boolean, lift: number, ma
   const p = g.getAttribute('position');
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i);
-    p.setXYZ(i, d.side * x, d.y(x) + (up ? d.thick + lift : -lift), p.getY(i));
+    p.setXYZ(i, d.side * x, d.y(x) + (up ? depthAt(d, x) + lift : -lift), p.getY(i));
   }
   g.computeVertexNormals();
   return stat(new THREE.Mesh(g, mat), false);
@@ -225,13 +229,13 @@ export function radial(c: (n: number) => Mat, cylR: number): THREE.Mesh[] {
 }
 
 /** Two-blade propeller at `bladeZ`, with its shaft. */
-export function airscrew(c: (n: number) => Mat, propR: number, bladeZ: number): THREE.Mesh[] {
+export function airscrew(c: (n: number) => Mat, propR: number, bladeZ: number, blades = 2, color = C.wood): THREE.Mesh[] {
   const g = [mesh(pipe(0.08, 0.06 - bladeZ, 8), c(C.steel), 0, 0, bladeZ / 2, Math.PI / 2)];
-  for (const s of [1, -1]) {
+  for (let i = 0; i < blades; i++) {
     // Each blade tapers and carries a little pitch.
     const b = shapeOf([[-0.05, 0], [0.05, 0], [0.1, propR * 0.45], [0.075, propR * 0.92], [0, propR], [-0.06, propR * 0.92], [-0.09, propR * 0.45]]);
-    const m = mesh(new THREE.ExtrudeGeometry(b, { depth: 0.035, bevelEnabled: false }), c(C.wood), 0, 0, bladeZ);
-    m.rotation.set(0, s > 0 ? 0.35 : -0.35, s > 0 ? 0 : Math.PI);
+    const m = mesh(new THREE.ExtrudeGeometry(b, { depth: 0.035, bevelEnabled: false }), c(color), 0, 0, bladeZ);
+    m.rotation.set(0, 0.35, (i * Math.PI * 2) / blades, 'ZYX');
     g.push(m);
   }
   return g;

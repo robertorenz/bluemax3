@@ -33,6 +33,11 @@ export interface WingSpec {
   ailerons?: boolean;
 }
 
+/** The scratch-built airframes. */
+export type Airframe =
+  | 'eindecker' | 'camel' | 'dr1' | 'albatros' | 'spad' | 'soptri' | 'bristol' | 'd7' | 'p26' | 'gladiator'
+  | 'i16' | 'spitfire' | 'bf109' | 'p40' | 'p38' | 'p51' | 'tbf' | 'me262' | 'ho229';
+
 /** Geometry recipe for one aircraft — enough knobs to make each type recognizable. */
 export interface PlaneForm {
   fuselage: 'box' | 'round' | 'slim' | 'deep' | 'stubby' | 'p38' | 'tbf' | 'me262' | 'ho229' | 'bomber';
@@ -62,7 +67,7 @@ export interface PlaneForm {
   wires?: boolean;                     // rigging wires between the wings
   length?: number;                     // fuselage length scale
   livery?: Livery;                     // photoreal paint scheme
-  airframe?: 'eindecker' | 'camel' | 'dr1' | 'albatros' | 'spad'; // scratch-built model that replaces the generic builder
+  airframe?: Airframe;                 // scratch-built model that replaces the generic builder
 }
 
 /** A built aircraft plus its animatable parts. Absent parts mean "not on this airframe". */

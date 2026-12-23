@@ -44,7 +44,7 @@ function cowlFace(): THREE.Shape {
 }
 
 export const DR1: Airframe = {
-  key: 'dr1', nation: 'de', scale: 1.16, offset: V(0, 1.24, -2.3), body, post: POST, metal: [0.42, 0.95],
+  key: 'dr1', insignia: 'cross', scale: 1.16, offset: V(0, 1.24, -2.3), body, post: POST, metal: [0.42, 0.95],
   wings: [
     { ...common, y: 1.14, le: 0.52, tip: 3.595, ribs: ribsAt(0, 3.3, 0.3), ...edges(3.3, 3.595), aileron: { x0: 2.1, x1: 3.3, chord: 0.3 }, top: { x: 2.72, f: 0.5, r: 0.4 }, sheet: 2048 },
     { ...common, y: 0.33, le: 0.78, tip: 3.11, ribs: ribsAt(0.3, 2.8, 0.3), lead: mid.lead,

@@ -356,10 +356,12 @@ export class Region {
     this.fill(flare(1, 0), { c: '#1b1a1c', a: 0.95 });
   }
 
-  /** Roundel, outer ring first: RFC / RNAS colours by default, with the narrow white outline used over PC10. */
-  roundel(u: number, v: number, r: number, outline = true, colors = ['#243a6b', '#e9e4d6', '#a8301f']): void {
+  /** RFC / RNAS roundel with the narrow white outline used over PC10. */
+  roundel(u: number, v: number, r: number, outline = true): void {
     const disc = (k: number, col: string) => this.fill((c) => c.arc(u, v, r * k, 0, Math.PI * 2), { c: col });
     if (outline) disc(1.07, '#e4dfd0');
-    colors.forEach((c, i) => disc([1, 0.66, 0.33][i], c));
+    disc(1, '#243a6b');
+    disc(0.66, '#e9e4d6');
+    disc(0.33, '#a8301f');
   }
 }

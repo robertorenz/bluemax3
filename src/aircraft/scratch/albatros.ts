@@ -29,7 +29,7 @@ const edges = (chord: number, last: number, tip: number) => ({
 const top = edges(1.5, 3.98, 4.525);
 
 export const ALBATROS: Airframe = {
-  key: 'albatros', nation: 'de', scale: 1.04, offset: V(0, 1.19, -2.65), body, post: POST, metal: [0, 0.42],
+  key: 'albatros', insignia: 'cross', scale: 1.04, offset: V(0, 1.19, -2.65), body, post: POST, metal: [0, 0.42],
   wings: [
     { y: 0.95, le: 0.92, chord: 1.5, tip: 4.525, ribs: ribsAt(0, 3.98, 0.33), lead: top.lead,
       trail: (x) => top.trail(x) - 0.16 * Math.max(0, 1 - Math.max(0, x - 0.2) / 0.3), cuts: [0.22, 0.5],
@@ -83,7 +83,7 @@ export const ALBATROS: Airframe = {
   },
   fit: (b) => {
     // ---- spinner turns with the propeller
-    b.turned([[0.004, -0.33], [0.1, -0.31], [0.2, -0.25], [0.285, -0.14], [0.335, 0], [0.36, 0.14], [0.36, 0.17]], GREY, 0, b.prop);
+    b.turned([[0.004, -0.33], [0.1, -0.31], [0.2, -0.25], [0.285, -0.14], [0.335, 0], [0.36, 0.14], [0.36, 0.17]], GREY, 0, b.props[0]);
     b.rod(0.35, 0.02, 'inside', 'z', 0, 0, 0.01);
     // ---- Mercedes D.III: six separate cylinders under one camshaft, exhaust to starboard
     b.box(0.24, 0.12, 1.3, 'inside', 0, 0.375, 1.08);

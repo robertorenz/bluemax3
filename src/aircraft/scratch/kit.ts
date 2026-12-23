@@ -36,12 +36,17 @@ export const mats = {
   glass: () => sharedMat('sb-glass', () => {
     const m = plainMat(0xbfd6e2, 0.06, 0);
     m.transparent = true;
-    m.opacity = 0.35;
+    m.opacity = 0.42;
     m.depthWrite = false;
     m.side = THREE.DoubleSide;
     m.envMapIntensity = 1.3;
     return m;
   }),
+  alu: () => sharedMat('sb-alu', () => plainMat(0xb9bfc4, 0.35, 0.85)),
+  flame: () => sharedMat('sb-flame', () => new THREE.MeshBasicMaterial({
+    color: 0xff9a40, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false,
+  })),
+  glow: () => sharedMat('sb-glow', () => new THREE.MeshBasicMaterial({ color: 0xe8863d })),
   flash: () => sharedMat('sb-flash', () => new THREE.MeshBasicMaterial({
     map: flashTexture(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
   })),
@@ -241,6 +246,8 @@ export interface WingDef {
   upper: THREE.Material;
   lower: THREE.Material;
   aileron?: { x0: number; x1: number; chord: number };
+  /** Metal skin: stretched tight, with no sag between ribs. */
+  taut?: boolean;
   /** Wing-warping: how far (m) the tip's trailing edge moves at full deflection. */
   warp?: number;
 }
@@ -267,7 +274,7 @@ export function fabricWing(d: WingDef, n = 14): Wing {
   // Spanwise stations: each rib, then the slack cloth between it and the next.
   const st: { x: number; sag: number }[] = [];
   for (let i = 0; i < d.ribs.length - 1; i++) {
-    for (const f of [0, 0.22, 0.5, 0.78]) st.push({ x: d.ribs[i] + (d.ribs[i + 1] - d.ribs[i]) * f, sag: Math.sin(Math.PI * f) });
+    for (const f of d.taut ? [0, 0.5] : [0, 0.22, 0.5, 0.78]) st.push({ x: d.ribs[i] + (d.ribs[i + 1] - d.ribs[i]) * f, sag: d.taut ? 0 : Math.sin(Math.PI * f) });
   }
   const last = d.ribs[d.ribs.length - 1];
   for (let i = 0; i <= 12; i++) st.push({ x: last + (d.tip - last) * Math.sin((Math.PI / 2) * (i / 12)), sag: 0 });
@@ -510,15 +517,13 @@ function propWood(): THREE.Material {
   });
 }
 
-/** Two-blade wooden propeller with a bolted hub. `chord` gives the blade width along its radius (0..1). */
-export function woodProp(radius: number, chord: (t: number) => number): THREE.Group {
-  const g = new THREE.Group();
-  const wood = propWood();
+/** One twisted propeller blade along +y, between radius fractions t0 and t1. */
+function blade(radius: number, chord: (t: number) => number, t0 = 0, t1 = 1): THREE.BufferGeometry {
   const N = 16, M = 26;
-  for (const flip of [1, -1]) {
+  {
     const pos: number[] = [], uvs: number[] = [], idx: number[] = [];
     for (let i = 0; i <= M; i++) {
-      const t = i / M;
+      const t = t0 + ((t1 - t0) * i) / M;
       const y = radius * (0.02 + 0.98 * t);
       const c = Math.max(0.004, chord(t));
       const pitch = Math.min(1.15, Math.atan2(0.42, Math.max(0.12, t * 2.6))); // true helical twist
@@ -526,7 +531,7 @@ export function woodProp(radius: number, chord: (t: number) => number): THREE.Gr
       for (let j = 0; j <= N; j++) {
         const a = (j / N) * Math.PI * 2;
         const u = Math.cos(a) * c * 0.5, w = Math.sin(a) * th * (Math.sin(a) > 0 ? 0.7 : 0.35);
-        pos.push(flip * (u * Math.cos(pitch) - w * Math.sin(pitch)), flip * y, u * Math.sin(pitch) + w * Math.cos(pitch));
+        pos.push(u * Math.cos(pitch) - w * Math.sin(pitch), y, u * Math.sin(pitch) + w * Math.cos(pitch));
         uvs.push(j / N, t);
       }
     }
@@ -545,7 +550,36 @@ export function woodProp(radius: number, chord: (t: number) => number): THREE.Gr
       geo.computeVertexNormals();
     }
     weldNormals(geo);
-    g.add(stat(new THREE.Mesh(geo, wood)));
+    return geo;
+  }
+}
+
+/** Metal propeller of `n` blades, with painted tips. */
+export function metalProp(radius: number, n: number, tip?: THREE.Material): THREE.Group {
+  const g = new THREE.Group();
+  const chord = (t: number) => (0.1 + 0.13 * Math.sin(Math.PI * Math.min(1, t * 0.8 + 0.1))) * Math.sqrt(Math.max(0, 1 - Math.max(0, (t - 0.9) / 0.1) ** 2));
+  const cut = tip ? 0.92 : 1;
+  for (let i = 0; i < n; i++) {
+    const add = (geo: THREE.BufferGeometry, mat: THREE.Material) => {
+      const m = stat(new THREE.Mesh(geo, mat));
+      m.rotation.z = (i * Math.PI * 2) / n;
+      g.add(m);
+    };
+    add(blade(radius, chord, 0, cut), mats.gun());
+    if (tip) add(blade(radius, chord, cut, 1), tip);
+  }
+  g.add(part(rod(0.1, 0.2, 20), mats.steel(), 0, 0, 0, Math.PI / 2));
+  return g;
+}
+
+/** Two-blade wooden propeller with a bolted hub. `chord` gives the blade width along its radius (0..1). */
+export function woodProp(radius: number, chord: (t: number) => number): THREE.Group {
+  const g = new THREE.Group();
+  const wood = propWood();
+  for (const turn of [0, Math.PI]) {
+    const m = stat(new THREE.Mesh(blade(radius, chord), wood));
+    m.rotation.z = turn;
+    g.add(m);
   }
   g.add(part(rod(0.085, 0.11, 20), wood, 0, 0, 0, Math.PI / 2));
   g.add(part(rod(0.075, 0.014, 20), mats.steel(), 0, 0, -0.062, Math.PI / 2));

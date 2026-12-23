@@ -29,7 +29,7 @@ const edges = (chord: number, last: number, tip: number) => ({
 const top = edges(1.4, 3.65, 4.04);
 
 export const SPAD: Airframe = {
-  key: 'spad', nation: 'fr', scale: 1.13, offset: V(0, 1.17, -2.4), body, post: POST, metal: [0.05, 1.25],
+  key: 'spad', insignia: 'french', scale: 1.13, offset: V(0, 1.17, -2.4), body, post: POST, metal: [0.05, 1.25],
   wings: [
     { y: 0.96, le: 0.62, chord: 1.4, tip: 4.04, ribs: ribsAt(0, 3.65, 0.3), lead: top.lead,
       trail: (x) => top.trail(x) - 0.27 * Math.sqrt(Math.max(0, 1 - (x / 0.42) ** 2)), cuts: [0.2, 0.42],

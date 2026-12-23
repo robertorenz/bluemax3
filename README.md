@@ -11,7 +11,7 @@ selectable styles, from the original blocks to lofted, textured, weathered airfr
 ## Gameplay
 
 **Career progression:** every point you score adds to your career XP, which
-unlocks new aircraft. The hangar holds 15 classics spanning 1915–1944 — you start
+unlocks new aircraft. The hangar holds 19 classics spanning 1915–1944 — you start
 with the Fokker Eindecker, Sopwith Camel, and Fokker Dr.I, and work up through the
 Albatros D.III, SPAD S.XIII, Sopwith Triplane, Bristol F.2, Fokker D.VII,
 P-26 Peashooter, Gloster Gladiator, Polikarpov I-16, Spitfire Mk I, Bf 109 E,
@@ -98,15 +98,13 @@ The hangar menu has a **MODELS** switch with three looks for every aircraft
 
 | Style | What you get |
 |-------|--------------|
-| **Classic** | Low-poly models in flat colours. The scratch-built aircraft are laid out from the same dimensions as their detailed versions; the rest are the original blocks. |
+| **Classic** | Low-poly models in flat colours, laid out from the same dimensions as their detailed versions. |
 | **Detailed** | Airframes lofted from real cross-sections and airfoil profiles: rounded fuselages, elliptical / tapered / rounded-tip wings with dihedral and sweep, proper fins and rudders, radial engines with visible cylinders, spinners, exposed inline cylinder heads and exhaust stacks, framed or bubble canopies with a pilot inside, V-strut undercarriages, spats, interplane and cabane struts with rigging wires. Skins are painted procedurally: doped-fabric rib tapes or panel lines, and period-correct roundels, crosses, stars, fin flashes and rudder stripes. |
-| **Photoreal** | The same airframes in their historical liveries: PC10 over clear-doped linen on the Camel, Bristol and Triplane, Fokker streaked dope on the Dr.I, printed five-colour lozenge on the D.VII, varnished plywood on the Albatros, French five-colour camouflage on the SPAD, RAF Dark Earth / Dark Green with Sky undersides, tail band and squadron codes on the Spitfire and Gladiator, Luftwaffe splinter with mottled flanks and a yellow nose on the Bf 109, late-war RLM 81/82 on the Me 262 and Ho 229, olive drab over neutral grey on the P-40 and P-38, bare metal with invasion stripes on the Mustang, Navy tri-colour on the Avenger, Soviet green over blue on the I-16. Over that: sun-faded mottle, panel lines and rivet rows baked into normal maps, exhaust staining, chipped leading edges, roughness/metalness maps and sky reflections on canopies and bare metal. Heavier on the GPU; skins are built once and cached. |
+| **Photoreal** | The same airframes in their historical liveries: PC10 over clear-doped linen on the Camel and Bristol, *Black Maria*'s black cowl on the Sopwith Triplane, Fokker streaked dope on the Dr.I, printed lozenge wings on a blue and red D.VII, varnished plywood on the Albatros, French five-colour camouflage on the SPAD, Army blue and yellow on the P-26, RAF Dark Earth / Dark Green with Sky undersides, with squadron codes on the Spitfire and Gladiator, Luftwaffe splinter with mottled flanks and a yellow nose on the Bf 109, late-war greens on the Me 262, two greys on the Ho 229, the Flying Tigers' shark mouth on the P-40, olive drab over neutral grey on the P-38, bare metal with invasion stripes on the Mustang, Navy tri-colour on the Avenger, Soviet green over blue on the I-16. Over that: sun-faded mottle, panel lines and rivet rows baked into normal maps, exhaust staining, chipped leading edges, roughness/metalness maps and sky reflections on canopies and bare metal. Heavier on the GPU; skins are built once and cached. |
 
-**Scratch-built aircraft.** The Fokker Eindecker, Sopwith Camel, Fokker Dr.I,
-Albatros D.III and SPAD S.XIII have their own hand-modelled airframes
-(`src/aircraft/scratch/`), used by every style in place of the generic builders.
-They are laid out in metres from the real types' dimensions, still entirely in
-code with no asset files:
+**Scratch-built aircraft.** All 19 aircraft have their own hand-modelled airframe
+(`src/aircraft/scratch/`), used by every style. They are laid out in metres from
+the real types' dimensions, still entirely in code with no asset files:
 
 - **Fokker E.III** — shoulder wing braced from a pylon and a lower frame, horseshoe
   cowl in engine-turned aluminium, all-moving comma rudder and tailplane, 1915-style
@@ -121,9 +119,24 @@ code with no asset files:
   with its exhaust manifold, V struts to a narrow lower wing, radiator in the top wing.
 - **SPAD S.XIII** — round shuttered radiator, cylinder-bank fairings, long flank
   exhausts, extra mid-bay struts, French multi-colour camouflage.
+- **Sopwith Triplane** — three narrow wings on single full-height struts, ailerons on all three.
+- **Bristol F.2B** — fuselage slung between the wings, gunner facing aft with a ring-mounted Lewis.
+- **Fokker D.VII** — car-type radiator, N struts and no bracing wires, lozenge fabric.
+- **Boeing P-26** — wire-braced low wing, spatted wheels, open ring cowl.
+- **Gloster Gladiator** — enclosed cockpit on a biplane, cantilever sprung legs.
+- **Polikarpov I-16** — barrel body, shuttered cowl, enormous wing fillets.
+- **Spitfire Mk I** — true elliptical wing, one radiator to starboard, patched gun ports.
+- **Bf 109 E** — square-framed canopy, strut-braced tailplane, twin wing radiators.
+- **P-40B** — deep chin, shark mouth, gear fairings under the wing.
+- **P-51D** — bubble canopy, belly scoop, dorsal fin, D-Day stripes.
+- **P-38** — twin turbocharged booms, nose guns, single tailplane with oval fins.
+- **TBF Avenger** — torpedo-bay belly, long greenhouse, ball turret.
+- **Me 262** — triangular shark-nosed fuselage, swept wing, underslung jets.
+- **Ho 229** — all wing, with buried jets, a bat tail and tip drag-rudder slots.
 
-All have fabric that sags between the ribs and an open cockpit with a pilot and
-instruments; the rotary engines spin with the propeller. To add another, describe
+The biplanes and triplanes have fabric that sags between the ribs; the later types
+have panelled metal skins and retracting undercarriages. All have a pilot and
+instruments, and the rotary engines spin with the propeller. To add another, describe
 it as an `Airframe` (measurements, paint, fittings; `spad.ts` is a good template):
 `assemble.ts` builds all three styles from that one description. Then register it in
 `scratch/index.ts` and set `airframe` in `src/planes.ts`. `paint.ts` and `kit.ts` hold

@@ -1,4 +1,4 @@
-import type { PlaneForm, PlaneModel } from '../types';
+import type { Airframe, PlaneModel } from '../types';
 import { ALBATROS } from './albatros';
 import { assemble, type Style } from './assemble';
 import { makeCamel } from './camel';
@@ -6,12 +6,40 @@ import { makeCamelClassic, makeEindeckerClassic } from './classic';
 import { DR1 } from './dr1';
 import { makeEindecker } from './eindecker';
 import { SPAD } from './spad';
+import { SOPTRI } from './soptri';
+import { BRISTOL } from './bristol';
+import { D7 } from './d7';
+import { P26 } from './p26';
+import { GLADIATOR } from './gladiator';
+import { I16 } from './i16';
+import { SPITFIRE } from './spitfire';
+import { BF109 } from './bf109';
+import { P40 } from './p40';
+import { P38 } from './p38';
+import { P51 } from './p51';
+import { TBF } from './tbf';
+import { ME262 } from './me262';
+import { HO229 } from './ho229';
 
 /** Every scratch-built aircraft, in every style. */
-export const SCRATCH: Record<NonNullable<PlaneForm['airframe']>, (style: Style) => PlaneModel> = {
+export const SCRATCH: Record<Airframe, (style: Style) => PlaneModel> = {
   eindecker: (s) => (s === 'classic' ? makeEindeckerClassic() : makeEindecker(s)),
   camel: (s) => (s === 'classic' ? makeCamelClassic() : makeCamel(s)),
   dr1: (s) => assemble(DR1, s),
   albatros: (s) => assemble(ALBATROS, s),
   spad: (s) => assemble(SPAD, s),
+  soptri: (s) => assemble(SOPTRI, s),
+  bristol: (s) => assemble(BRISTOL, s),
+  d7: (s) => assemble(D7, s),
+  p26: (s) => assemble(P26, s),
+  gladiator: (s) => assemble(GLADIATOR, s),
+  i16: (s) => assemble(I16, s),
+  spitfire: (s) => assemble(SPITFIRE, s),
+  bf109: (s) => assemble(BF109, s),
+  p40: (s) => assemble(P40, s),
+  p38: (s) => assemble(P38, s),
+  p51: (s) => assemble(P51, s),
+  tbf: (s) => assemble(TBF, s),
+  me262: (s) => assemble(ME262, s),
+  ho229: (s) => assemble(HO229, s),
 };
