@@ -4,7 +4,7 @@ import { paintedSet, type Tier } from '../skins';
 import type { PlaneModel } from '../types';
 import { Sheet, reseed, rnd, type Region } from './paint';
 import {
-  V, box, fabricWing, hinged, mats, mirrorX, muzzleFlash, opening, part, pilot, propDisc, ribsAt, rigging, rod, rotary,
+  V, box, fabricWing, hinged, lining, mats, mirrorX, muzzleFlash, opening, part, pilot, propDisc, ribsAt, rigging, rod, rotary,
   sections, shell, tailPlate, tipCurve, tube, wheel, woodProp, type Pt, type Wing,
 } from './kit';
 
@@ -275,9 +275,7 @@ export function makeCamel(tier: Tier): PlaneModel {
 
   // ---- cockpit
   const zc = COCKPIT_Z;
-  const tub = new THREE.CylinderGeometry(0.32, 0.3, 0.8, 24, 1, true);
-  tub.scale(1, 1, 1.15);
-  a.add(part(tub, mats.inside(), 0, 0.1, zc));
+  a.add(lining(body, zc, 0.36, 0.27, 0.9));
   a.add(part(new THREE.CircleGeometry(0.33, 20), mats.inside(), 0, -0.28, zc, -Math.PI / 2));
   a.add(part(box(0.42, 0.44, 0.05), leather, 0, 0.12, zc + 0.27, -0.15));
   a.add(part(box(0.52, 0.18, 0.025), mats.ash(), 0, 0.36, zc - 0.32));

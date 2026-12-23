@@ -14,7 +14,7 @@ import { V, hinged, mirrorX, muzzleFlash, rigging, type Pt, type SectionFn } fro
 type Mat = THREE.MeshLambertMaterial;
 
 /** One flat-shaded material per colour, so mergeStatics can batch a whole aircraft. */
-function palette(): (color: number) => Mat {
+export function palette(): (color: number) => Mat {
   const made = new Map<number, Mat>();
   return (color) => {
     let m = made.get(color);
@@ -23,16 +23,16 @@ function palette(): (color: number) => Mat {
   };
 }
 
-function mesh(geo: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0): THREE.Mesh {
+export function mesh(geo: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0): THREE.Mesh {
   const m = new THREE.Mesh(geo, mat);
   m.position.set(x, y, z);
   m.rotation.set(rx, ry, rz);
   return stat(m);
 }
 const cube = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
-const pipe = (r: number, len: number, seg = 6) => new THREE.CylinderGeometry(r, r, len, seg);
+export const pipe = (r: number, len: number, seg = 6) => new THREE.CylinderGeometry(r, r, len, seg);
 
-function bar(a: THREE.Vector3, b: THREE.Vector3, w: number, mat: THREE.Material, deep = w): THREE.Mesh {
+export function bar(a: THREE.Vector3, b: THREE.Vector3, w: number, mat: THREE.Material, deep = w): THREE.Mesh {
   const m = mesh(cube(w, a.distanceTo(b), deep), mat);
   m.position.copy(a).add(b).multiplyScalar(0.5);
   m.quaternion.setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize());
@@ -62,7 +62,7 @@ function ring(at: SectionFn, z: number): [number, number][] {
   });
 }
 
-function hull(at: SectionFn, zs: number[], mat: THREE.Material): THREE.Mesh {
+export function hull(at: SectionFn, zs: number[], mat: THREE.Material): THREE.Mesh {
   const quads: THREE.Vector3[][] = [];
   for (let i = 0; i < zs.length - 1; i++) {
     const a = ring(at, zs[i]), b = ring(at, zs[i + 1]);
@@ -77,7 +77,7 @@ function hull(at: SectionFn, zs: number[], mat: THREE.Material): THREE.Mesh {
 }
 
 /** Lay a flat (z, y) shape onto both flanks, following the facet between stations z0 and z1. */
-function flank(a: THREE.Object3D, at: SectionFn, z0: number, z1: number, shape: THREE.Shape, lift: number, mat: THREE.Material): void {
+export function flank(a: THREE.Object3D, at: SectionFn, z0: number, z1: number, shape: THREE.Shape, lift: number, mat: THREE.Material): void {
   const r0 = ring(at, z0), r1 = ring(at, z1);
   for (const s of [1, -1]) {
     const g = new THREE.ShapeGeometry(shape, 8);
@@ -99,13 +99,14 @@ function flank(a: THREE.Object3D, at: SectionFn, z0: number, z1: number, shape: 
 
 // ---------------------------------------------------------------- wings
 
-interface Plan { side: -1 | 1; zLE: (x: number) => number; zTE: (x: number) => number; y: (x: number) => number; thick: number }
+export interface Plan { side: -1 | 1; zLE: (x: number) => number; zTE: (x: number) => number; y: (x: number) => number; thick: number; /** Full chord, when a slab covers only part of the span. */ chord?: number }
 
 /** Chamfered slab between span stations: a flat top for the insignia, with bevelled leading and trailing edges. */
-function slab(d: Plan, xs: number[], f0: number, f1: number, top: THREE.Material, under: THREE.Material): THREE.Mesh[] {
+export function slab(d: Plan, xs: number[], f0: number, f1: number, top: THREE.Material, under: THREE.Material): THREE.Mesh[] {
+  const full = d.chord ?? d.zTE(xs[0]) - d.zLE(xs[0]);
   const section = (x: number): { up: THREE.Vector3[]; lo: THREE.Vector3[] } => {
     const le = d.zLE(x), c = d.zTE(x) - le;
-    const t = d.thick * Math.min(1, c / (d.zTE(xs[0]) - d.zLE(xs[0])) + 0.15);
+    const t = d.thick * Math.min(1, c / full + 0.15);
     const at = (f: number, h: number) => V(d.side * x, d.y(x) + h * t, le + f * c);
     const h = (f: number) => (f <= 0 || f >= 1 ? 0.35 : 1);
     const fs = [f0, ...[0.1, 0.86].filter((f) => f > f0 && f < f1), f1];
@@ -139,7 +140,7 @@ function disc(r: number, y: number, seg: number, mat: THREE.Material): THREE.Mes
 const shapeOf = (pts: [number, number][]) => new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
 
 /** Slab tail surface straight through its outline points; 'h' reads (x, z), 'v' reads (z, y). */
-function plate(pts: Pt[], plane: 'h' | 'v', thick: number, o: THREE.Vector3, mat: THREE.Material): THREE.Mesh {
+export function plate(pts: Pt[], plane: 'h' | 'v', thick: number, o: THREE.Vector3, mat: THREE.Material): THREE.Mesh {
   const g = new THREE.ExtrudeGeometry(shapeOf(pts.map((p) => [p[0], p[1]])), { depth: thick, bevelEnabled: false });
   const p = g.getAttribute('position');
   for (let i = 0; i < p.count; i++) {
@@ -153,7 +154,7 @@ function plate(pts: Pt[], plane: 'h' | 'v', thick: number, o: THREE.Vector3, mat
 }
 
 /** Keep the part of an outline whose first coordinate lies in [lo, hi]. */
-function clip(pts: Pt[], lo: number, hi: number): Pt[] {
+export function clip(pts: Pt[], lo: number, hi: number): Pt[] {
   const cut = (list: Pt[], keep: (v: number) => boolean, at: number): Pt[] => list.flatMap((p, i) => {
     const q = list[(i + 1) % list.length];
     const out: Pt[] = keep(p[0]) ? [p] : [];
@@ -179,6 +180,24 @@ const roundShape = (u: number, v: number, r: number) => {
   return s;
 };
 
+/** National insignia as stacked flat shapes, bottom first. */
+export function emblem(nation: 'de' | 'fr', u: number, v: number, r: number): [THREE.Shape, number][] {
+  if (nation === 'de') return [[squareShape(u, v, r * 1.08), C.white], [crossShape(u, v, r), C.black]];
+  return [[roundShape(u, v, r), C.red], [roundShape(u, v, r * 0.66), C.white], [roundShape(u, v, r * 0.33), 0x2f4f86]];
+}
+
+/** Lay a flat (x, z) shape on a wing. */
+export function stamp(shape: THREE.Shape, d: Plan, up: boolean, lift: number, mat: THREE.Material): THREE.Mesh {
+  const g = new THREE.ShapeGeometry(shape, 8);
+  const p = g.getAttribute('position');
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i);
+    p.setXYZ(i, d.side * x, d.y(x) + (up ? d.thick + lift : -lift), p.getY(i));
+  }
+  g.computeVertexNormals();
+  return stat(new THREE.Mesh(g, mat), false);
+}
+
 // ---------------------------------------------------------------- shared fittings
 
 const C = {
@@ -191,23 +210,34 @@ const C = {
 function engine(c: (n: number) => Mat, z: number, cylR: number, propR: number, bladeZ: number): THREE.Group {
   const g = new THREE.Group();
   g.position.set(0, 0, z);
-  g.add(mesh(pipe(cylR * 0.36, 0.26, 9), c(C.steel), 0, 0, 0, Math.PI / 2));
+  g.add(...radial(c, cylR), ...airscrew(c, propR, bladeZ));
+  return g;
+}
+
+export function radial(c: (n: number) => Mat, cylR: number): THREE.Mesh[] {
+  const g: THREE.Mesh[] = [];
+  g.push(mesh(pipe(cylR * 0.36, 0.26, 9), c(C.steel), 0, 0, 0, Math.PI / 2));
   for (let i = 0; i < 9; i++) {
     const a = (i * Math.PI * 2) / 9;
-    g.add(mesh(cube(0.1, cylR * 0.62, 0.12), c(0x74767a), -Math.sin(a) * cylR * 0.66, Math.cos(a) * cylR * 0.66, 0, 0, 0, a));
+    g.push(mesh(cube(0.1, cylR * 0.62, 0.12), c(0x74767a), -Math.sin(a) * cylR * 0.66, Math.cos(a) * cylR * 0.66, 0, 0, 0, a));
   }
-  g.add(mesh(pipe(0.08, -bladeZ + 0.06, 8), c(C.steel), 0, 0, bladeZ / 2, Math.PI / 2));
+  return g;
+}
+
+/** Two-blade propeller at `bladeZ`, with its shaft. */
+export function airscrew(c: (n: number) => Mat, propR: number, bladeZ: number): THREE.Mesh[] {
+  const g = [mesh(pipe(0.08, 0.06 - bladeZ, 8), c(C.steel), 0, 0, bladeZ / 2, Math.PI / 2)];
   for (const s of [1, -1]) {
     // Each blade tapers and carries a little pitch.
     const b = shapeOf([[-0.05, 0], [0.05, 0], [0.1, propR * 0.45], [0.075, propR * 0.92], [0, propR], [-0.06, propR * 0.92], [-0.09, propR * 0.45]]);
     const m = mesh(new THREE.ExtrudeGeometry(b, { depth: 0.035, bevelEnabled: false }), c(C.wood), 0, 0, bladeZ);
     m.rotation.set(0, s > 0 ? 0.35 : -0.35, s > 0 ? 0 : Math.PI);
-    g.add(m);
+    g.push(m);
   }
   return g;
 }
 
-function flyer(c: (n: number) => Mat, y: number, z: number): THREE.Group {
+export function flyer(c: (n: number) => Mat, y: number, z: number): THREE.Group {
   const g = new THREE.Group();
   g.position.set(0, y, z);
   g.add(mesh(cube(0.4, 0.3, 0.26), c(0x3f2f20), 0, -0.22, 0.03));
@@ -218,7 +248,7 @@ function flyer(c: (n: number) => Mat, y: number, z: number): THREE.Group {
   return g;
 }
 
-function cockpit(a: THREE.Object3D, c: (n: number) => Mat, y: number, z: number, w: number, len: number, tilt: number): void {
+export function cockpit(a: THREE.Object3D, c: (n: number) => Mat, y: number, z: number, w: number, len: number, tilt: number): void {
   const rim = mesh(new THREE.TorusGeometry(1, 0.11, 4, 12), c(C.leather), 0, y, z, Math.PI / 2 + tilt);
   rim.scale.set(w, len, 0.4);
   const hole = mesh(new THREE.CircleGeometry(1, 12), c(C.black), 0, y + 0.008, z, -Math.PI / 2 + tilt);
@@ -226,7 +256,7 @@ function cockpit(a: THREE.Object3D, c: (n: number) => Mat, y: number, z: number,
   a.add(rim, hole);
 }
 
-function wheels(a: THREE.Object3D, c: (n: number) => Mat, r: number, x: number, y: number, z: number, cover: number): void {
+export function wheels(a: THREE.Object3D, c: (n: number) => Mat, r: number, x: number, y: number, z: number, cover: number): void {
   for (const s of [-1, 1]) {
     a.add(mesh(pipe(r, 0.12, 14), c(C.tyre), s * x, y, z, 0, 0, Math.PI / 2));
     a.add(mesh(pipe(r * 0.74, 0.15, 12), c(cover), s * x, y, z, 0, 0, Math.PI / 2));
@@ -235,7 +265,7 @@ function wheels(a: THREE.Object3D, c: (n: number) => Mat, r: number, x: number, 
 }
 
 /** Low-sided cowl from (radius, z) pairs; `gap` is the half-angle left open underneath. */
-function cowl(profile: [number, number][], gap: number, mat: THREE.Material): THREE.Mesh {
+export function cowl(profile: [number, number][], gap: number, mat: THREE.Material): THREE.Mesh {
   const g = new THREE.LatheGeometry(profile.map(([r, z]) => new THREE.Vector2(r, z)), 14, gap, Math.PI * 2 - gap * 2);
   g.rotateX(Math.PI / 2);
   const p = g.getAttribute('position');

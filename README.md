@@ -98,14 +98,15 @@ The hangar menu has a **MODELS** switch with three looks for every aircraft
 
 | Style | What you get |
 |-------|--------------|
-| **Classic** | Low-poly models in flat colours. The Eindecker and Camel are laid out from the same dimensions as their detailed versions; the rest are the original blocks. |
+| **Classic** | Low-poly models in flat colours. The scratch-built aircraft are laid out from the same dimensions as their detailed versions; the rest are the original blocks. |
 | **Detailed** | Airframes lofted from real cross-sections and airfoil profiles: rounded fuselages, elliptical / tapered / rounded-tip wings with dihedral and sweep, proper fins and rudders, radial engines with visible cylinders, spinners, exposed inline cylinder heads and exhaust stacks, framed or bubble canopies with a pilot inside, V-strut undercarriages, spats, interplane and cabane struts with rigging wires. Skins are painted procedurally: doped-fabric rib tapes or panel lines, and period-correct roundels, crosses, stars, fin flashes and rudder stripes. |
 | **Photoreal** | The same airframes in their historical liveries: PC10 over clear-doped linen on the Camel, Bristol and Triplane, Fokker streaked dope on the Dr.I, printed five-colour lozenge on the D.VII, varnished plywood on the Albatros, French five-colour camouflage on the SPAD, RAF Dark Earth / Dark Green with Sky undersides, tail band and squadron codes on the Spitfire and Gladiator, Luftwaffe splinter with mottled flanks and a yellow nose on the Bf 109, late-war RLM 81/82 on the Me 262 and Ho 229, olive drab over neutral grey on the P-40 and P-38, bare metal with invasion stripes on the Mustang, Navy tri-colour on the Avenger, Soviet green over blue on the I-16. Over that: sun-faded mottle, panel lines and rivet rows baked into normal maps, exhaust staining, chipped leading edges, roughness/metalness maps and sky reflections on canopies and bare metal. Heavier on the GPU; skins are built once and cached. |
 
-**Scratch-built aircraft.** The Fokker Eindecker and Sopwith Camel have their own
-hand-modelled airframes (`src/aircraft/scratch/`), used by every style in place of
-the generic builders (`classic.ts` there holds the low-poly pair). They are laid out in metres from
-the real types' dimensions, still entirely in code with no asset files:
+**Scratch-built aircraft.** The Fokker Eindecker, Sopwith Camel, Fokker Dr.I,
+Albatros D.III and SPAD S.XIII have their own hand-modelled airframes
+(`src/aircraft/scratch/`), used by every style in place of the generic builders.
+They are laid out in metres from the real types' dimensions, still entirely in
+code with no asset files:
 
 - **Fokker E.III** — shoulder wing braced from a pylon and a lower frame, horseshoe
   cowl in engine-turned aluminium, all-moving comma rudder and tailplane, 1915-style
@@ -113,11 +114,20 @@ the real types' dimensions, still entirely in code with no asset files:
   real one's did.
 - **Sopwith F.1 Camel** — flat top wing over a dihedralled lower wing, gun hump with
   twin Vickers, ply cockpit panels, PC10 over clear-doped linen, ailerons on both wings.
+- **Fokker Dr.I** — three thick wings tied by one broad strut a side, open-bottomed cowl
+  with its two cooling holes, aerofoil axle fairing, finless comma rudder, streaked
+  olive dope with red cowl, struts and wheels.
+- **Albatros D.III** — moulded ply fuselage behind a big spinner, exposed Mercedes six
+  with its exhaust manifold, V struts to a narrow lower wing, radiator in the top wing.
+- **SPAD S.XIII** — round shuttered radiator, cylinder-bank fairings, long flank
+  exhausts, extra mid-bay struts, French multi-colour camouflage.
 
-Both have fabric that sags between the ribs, an open cockpit with a pilot and
-instruments, and a finned rotary engine that spins with the propeller. `paint.ts`
-and `kit.ts` in that folder hold the shared painting and geometry tools for
-building more; a plane opts in with `airframe` in `src/planes.ts`.
+All have fabric that sags between the ribs and an open cockpit with a pilot and
+instruments; the rotary engines spin with the propeller. To add another, describe
+it as an `Airframe` (measurements, paint, fittings; `spad.ts` is a good template):
+`assemble.ts` builds all three styles from that one description. Then register it in
+`scratch/index.ts` and set `airframe` in `src/planes.ts`. `paint.ts` and `kit.ts` hold
+the shared painting and geometry tools, and `classic.ts` the low-poly ones.
 
 In the detailed and photoreal styles the planes also *move* like aircraft:
 ailerons, elevators and rudder deflect with your inputs, the nose lags into a

@@ -211,6 +211,19 @@ export function opening(at: SectionFn, zc: number, half: number, width: number):
   };
 }
 
+/** Dark cockpit lining, trimmed to stop just under the curved decking all the way round. */
+export function lining(at: SectionFn, zc: number, half: number, width: number, depth: number): THREE.Mesh {
+  const g = new THREE.CylinderGeometry(1, 1, 1, 36, 1, true);
+  const p = g.getAttribute('position');
+  const floor = at(zc).top - depth;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i) * (width + 0.02), z = zc + p.getZ(i) * (half + 0.02);
+    p.setXYZ(i, x, p.getY(i) > 0 ? deckY(at(z), x) - 0.012 : floor, z);
+  }
+  g.computeVertexNormals();
+  return part(g, mats.inside());
+}
+
 // ---------------------------------------------------------------- fabric wings
 
 export interface WingDef {

@@ -62,7 +62,7 @@ export interface PlaneForm {
   wires?: boolean;                     // rigging wires between the wings
   length?: number;                     // fuselage length scale
   livery?: Livery;                     // photoreal paint scheme
-  airframe?: 'eindecker' | 'camel';    // scratch-built model that replaces the generic builder
+  airframe?: 'eindecker' | 'camel' | 'dr1' | 'albatros' | 'spad'; // scratch-built model that replaces the generic builder
 }
 
 /** A built aircraft plus its animatable parts. Absent parts mean "not on this airframe". */

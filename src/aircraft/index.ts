@@ -1,8 +1,6 @@
 import { makePlaneClassic, makeEnemyBomberClassic } from './classic';
 import { makePlaneDetailed, makeEnemyBomberDetailed } from './detailed';
-import { makeEindecker } from './scratch/eindecker';
-import { makeCamel } from './scratch/camel';
-import { makeEindeckerClassic, makeCamelClassic } from './scratch/classic';
+import { SCRATCH } from './scratch';
 import { clearSkinCache, setSkinCaching } from './skins';
 import { upgradeToRealModel, rememberFit } from './gltf';
 import type { PlaneForm, PlaneModel, PlaneShape, PlaneStyle } from './types';
@@ -44,14 +42,9 @@ export function makePlane(
   form: PlaneForm, body: number, wing: number, detail: number, id?: string, override?: PlaneStyle,
 ): PlaneModel {
   const s = override ?? style;
-  if (s === 'classic') {
-    if (form.airframe === 'eindecker') return makeEindeckerClassic();
-    if (form.airframe === 'camel') return makeCamelClassic();
-    return makePlaneClassic(form, body, wing, detail);
-  }
-  const model = form.airframe === 'eindecker' ? makeEindecker(s)
-    : form.airframe === 'camel' ? makeCamel(s)
-      : makePlaneDetailed(form, body, wing, detail, s);
+  const scratch = form.airframe && SCRATCH[form.airframe];
+  if (s === 'classic') return scratch ? scratch(s) : makePlaneClassic(form, body, wing, detail);
+  const model = scratch ? scratch(s) : makePlaneDetailed(form, body, wing, detail, s);
   if (s === 'photoreal' && id) {
     rememberFit(model);
     upgradeToRealModel(id, model);
