@@ -6,7 +6,7 @@ low-poly 3D world with a tilted chase camera, dynamic shadows, and distance fog.
 models are built procedurally (zero external assets) — the aircraft in three
 selectable styles, from the original blocks to lofted, textured, weathered airframes.
 
-**▶ Play it now: [robertorenz.github.io/bluemax](https://robertorenz.github.io/bluemax/)**
+**▶ Play it now: [robertorenz.github.io/bluemax3](https://robertorenz.github.io/bluemax3/)**
 
 ## Gameplay
 
