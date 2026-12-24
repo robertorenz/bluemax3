@@ -37,17 +37,20 @@ unlock order (XP in brackets; the first five are free):
   circles the nearest target on the left, moving to the next when that one is gone; let go
   or steer to break away. It also picks off fighters that pass to port.
 
-**Special weapons (X):** 28 aircraft carry one, named on their hangar card. Each has a few
+**Special weapons (X):** 41 aircraft carry one, named on their hangar card. Each has a few
 shots that recharge in flight and refill whenever you land; the 🚀 counter shows what is ready.
 
 | Weapon | Aircraft |
 |--------|----------|
 | Homing missiles, each to its own target | F-4, MiG-21, F-14 (six Phoenixes at once), F-15, F-16, F/A-18, Su-27, F-22 |
-| Rockets fired straight ahead at aircraft | Camel, SPAD, I-16, Me 262 (24 at once), F-86 |
+| Rockets fired straight ahead at aircraft | Camel, Sopwith Triplane, SPAD, I-16, Me 262 (24 at once), F-86 |
 | Rockets aimed at the ground ahead | P-38, Corsair, P-47, Mosquito, Harrier |
 | Guided bombs that steer to their targets | F-117A (two), B-2 (eight) |
 | Carpet bombing: 44 extra bombs | B-52 |
-| Heavy shells that burst near their target | MiG-15 |
+| Heavy shells that burst near their target | MiG-15, Zero, Ho 229 |
+| Wingmen who join you for 11 seconds and shoot | Fokker Dr.I, Gladiator, Bf 109, P-51 |
+| Special rounds: 8 seconds of fast, deadly gunfire that cannot overheat | Albatros, Fokker D.VII, Spitfire |
+| A stick of small bombs in one run | Eindecker, P-26, P-40 |
 | Sonic boom: a shock wave that downs every aircraft in sight, with their bullets | SR-71 |
 | Gunners who fire by themselves, no key needed | Bristol, Stuka, He 111, Avenger, B-17 |
 

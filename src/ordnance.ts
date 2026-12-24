@@ -28,7 +28,11 @@ export interface Range<E extends Foe, G extends Mark> {
   sound(kind: 'rocket' | 'gun' | 'boom'): void;
   say(text: string): void;
   drop(o: THREE.Object3D): void;
+  /** Another of the player's own aircraft, already in the scene. */
+  wingman(): Wingman;
 }
+
+export interface Wingman { group: THREE.Group; /** Turn the propeller, work the controls. */ animate(dt: number): void; gone(): void }
 
 interface Shot<E, G> {
   mesh: THREE.Object3D;
@@ -46,6 +50,8 @@ interface Shot<E, G> {
   nextPuffAt: number;
 }
 
+/** Where wingmen fly, measured from the leader. */
+const SLOTS = [[-13, 1.5, 9], [13, 1.5, 9], [-25, 3, 18]].map((v) => new THREE.Vector3(...v));
 const FALL = 1.7; // seconds a guided bomb takes to arrive
 const BLAST = { rocket: 8, guided: 15 };
 /** The sonic boom reaches as far as enemies can be seen, and hurts what stands on the ground nearby. */
@@ -86,6 +92,10 @@ export class Ordnance<E extends Foe, G extends Mark> {
   private queue: { at: number; fire: () => void }[] = [];
   private held = false;
   private nextBurstAt = 0;
+  private wingmen: { craft: Wingman; slot: THREE.Vector3; leaveAt: number; fireAt: number }[] = [];
+  /** Until when the special rounds or the wingmen last. */
+  private until = 0;
+  private hotUntil = 0;
   /** A sonic boom on its way out. */
   private wave: { at: THREE.Vector3; r: number; struck: Set<E> } | null = null;
 
@@ -96,8 +106,21 @@ export class Ordnance<E extends Foe, G extends Mark> {
     this.shots = [];
     this.queue = [];
     this.wave = null;
+    for (const m of this.wingmen) m.craft.gone();
+    this.wingmen = [];
+    this.until = this.hotUntil = 0;
     this.special = special;
     this.rearm();
+  }
+
+  /** Special rounds are in the guns. */
+  get hot(): boolean {
+    return this.world.now() < this.hotUntil;
+  }
+
+  /** Seconds left of a special that lasts a while. */
+  get left(): number {
+    return Math.max(0, (this.until - this.world.now()) / 1000);
   }
 
   rearm(): void {
@@ -110,7 +133,8 @@ export class Ordnance<E extends Foe, G extends Mark> {
     if (s && flying) {
       if (s.kind === 'gunners') this.defend(s.every, s.range, s.all);
       else if (trigger && !this.held) {
-        if (this.ready < 1) this.world.say(`${s.name.toUpperCase()}: RELOADING`);
+        if (this.left > 0) { /* still at work */ }
+        else if (this.ready < 1) this.world.say(`${s.name.toUpperCase()}: RELOADING`);
         else if (this.launch(s)) this.ready -= 1;
         else this.world.say('NO TARGET IN RANGE');
       }
@@ -121,6 +145,7 @@ export class Ordnance<E extends Foe, G extends Mark> {
     while (this.queue.length && this.queue[0].at <= now) this.queue.shift()!.fire();
     this.fly(dt);
     this.spread(dt);
+    this.escort(dt, flying);
   }
 
   /** Let go one salvo. False if there is nothing to aim it at. */
@@ -181,7 +206,20 @@ export class Ordnance<E extends Foe, G extends Mark> {
         return true;
       }
       case 'carpet':
-        ripple(s.salvo, 80, () => w.bomb((Math.random() - 0.5) * 38));
+        ripple(s.salvo, s.salvo > 30 ? 80 : 130, () => w.bomb((Math.random() - 0.5) * (s.salvo > 30 ? 38 : 22)));
+        return true;
+      case 'rounds':
+        this.until = this.hotUntil = now + s.lasts * 1000;
+        w.say(`${s.name.toUpperCase()}: OPEN FIRE!`);
+        return true;
+      case 'wingmen':
+        this.until = now + s.lasts * 1000;
+        w.say(`${s.name.toUpperCase()}: WITH YOU!`);
+        ripple(s.salvo, 220, (i) => {
+          const craft = w.wingman(), slot = SLOTS[i % SLOTS.length];
+          craft.group.position.copy(w.plane()).add(new THREE.Vector3(slot.x * 2.2, 9, 75));
+          this.wingmen.push({ craft, slot, leaveAt: now + s.lasts * 1000, fireAt: now + 900 + i * 130 });
+        });
         return true;
       case 'boom': {
         const at = w.plane().clone();
@@ -236,6 +274,46 @@ export class Ordnance<E extends Foe, G extends Mark> {
     to.y += (Math.random() - 0.5) * 3;
     w.tracer(from, to.sub(from).normalize().multiplyScalar(speed));
     w.sound('gun');
+  }
+
+  /** Wingmen slide into formation, shoot at whatever is ahead of them, and climb away when their time is up. */
+  private escort(dt: number, flying: boolean): void {
+    const w = this.world, now = w.now(), p = w.plane();
+    if (!flying && this.wingmen.length) {
+      this.until = 0;
+      for (const m of this.wingmen) m.leaveAt = 0;
+    }
+    for (let i = this.wingmen.length - 1; i >= 0; i--) {
+      const m = this.wingmen[i], g = m.craft.group, pos = g.position;
+      const leaving = now > m.leaveAt;
+      m.craft.animate(dt);
+      if (leaving) {
+        pos.add(new THREE.Vector3(Math.sign(m.slot.x) * 20 * dt, 24 * dt, -75 * dt));
+        g.rotation.x += (0.35 - g.rotation.x) * Math.min(1, 3 * dt);
+        g.rotation.z += (-Math.sign(m.slot.x) * 0.5 - g.rotation.z) * Math.min(1, 3 * dt);
+        if (pos.z < -260) {
+          m.craft.gone();
+          this.wingmen.splice(i, 1);
+        }
+        continue;
+      }
+      const to = p.clone().add(m.slot).setY(Math.max(7, p.y + m.slot.y));
+      const x = pos.x;
+      pos.lerp(to, 1 - Math.exp(-2.6 * dt));
+      if (dt > 0) g.rotation.z += (THREE.MathUtils.clamp(-(pos.x - x) / dt * 0.03, -0.6, 0.6) - g.rotation.z) * Math.min(1, 6 * dt);
+      if (now < m.fireAt) continue;
+      let best: E | null = null, least = 230;
+      for (const e of w.enemies()) {
+        const q = e.group.position, d = q.distanceTo(pos);
+        if (d < least && q.z < pos.z - 12 && Math.abs(q.x - pos.x) < (pos.z - q.z) * 0.6) [best, least] = [e, d];
+      }
+      if (!best) continue;
+      m.fireAt = now + 230 + Math.random() * 90;
+      const from = pos.clone().add(new THREE.Vector3(0, 1, -4)), drift = best.kind === 'balloon' ? w.scroll() : w.scroll() * 0.35 + best.speed;
+      const aim = meet(from, best.group.position, drift, 230).add(new THREE.Vector3((Math.random() - 0.5) * 5, (Math.random() - 0.5) * 5, 0));
+      w.tracer(from, aim.sub(from).normalize().multiplyScalar(230));
+      if (i === 0) w.sound('gun'); // one voice for them all
+    }
   }
 
   /** The boom strikes each aircraft as its front passes. */

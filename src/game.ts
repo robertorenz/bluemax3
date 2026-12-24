@@ -251,6 +251,8 @@ interface Bullet {
   strafe?: number;
   /** Howitzer shell: bursts like a bomb. */
   shell?: boolean;
+  /** Special rounds: they do this much harm and need only pass close. */
+  hot?: number;
   dieAt: number;
 }
 
@@ -1084,12 +1086,13 @@ export class Game {
     // Guns build heat with every shot; overheating locks them until they cool.
     this.gunHeat = Math.max(0, this.gunHeat - 22 * dt);
     if (this.overheated && this.gunHeat <= 55) this.overheated = false;
-    const fired = this.keys.has(' ') && this.now > this.nextGunAt && !this.overheated;
+    const fired = this.keys.has(' ') && this.now > this.nextGunAt && (!this.overheated || this.ordnance.hot);
     if (fired) {
-      this.nextGunAt = this.now + stats.gunMs;
+      const hot = this.ordnance.hot;
+      this.nextGunAt = this.now + stats.gunMs * (hot ? 0.6 : 1);
       // Tuned so every airframe gets ~30 continuous shots before overheating,
       // regardless of its fire rate (cooling runs during the burst).
-      this.gunHeat += 100 / 30 + 0.022 * stats.gunMs;
+      if (!hot) this.gunHeat += 100 / 30 + 0.022 * stats.gunMs;
       if (this.gunHeat >= 100) {
         this.gunHeat = 100;
         this.overheated = true;
@@ -1108,7 +1111,12 @@ export class Game {
           new THREE.Vector3(p.x + gx, p.y + 1.1, p.z - 3.2),
           new THREE.Vector3(0, 0, -230),
           false,
+          hot ? 0xffffff : undefined,
         );
+        if (!hot) continue;
+        const b = this.bullets[this.bullets.length - 1];
+        b.hot = 3;
+        b.mesh.scale.set(2.2, 2.2, 2);
       }
     }
     if (fired && stats.cannon) {
@@ -2272,9 +2280,9 @@ export class Game {
       } else if (!dead) {
         for (let j = this.enemies.length - 1; j >= 0; j--) {
           const e = this.enemies[j];
-          if (pos.distanceTo(e.group.position) < e.hitR) {
+          if (pos.distanceTo(e.group.position) < e.hitR + (b.hot ? 2.5 : 0)) {
             dead = true;
-            this.hitEnemy(e, 1, pos);
+            this.hitEnemy(e, b.hot ?? 1, pos);
             break;
           }
         }
@@ -2411,6 +2419,22 @@ export class Game {
       sound: (kind) => (kind === 'gun' ? this.audio.gun() : kind === 'boom' ? this.audio.thunder(0) : this.audio.rocket()),
       say: (text) => this.showAlert(text),
       drop: (o) => this.drop(o),
+      wingman: () => {
+        const def = this.def, model = dressEnemy(makePlane(def.form, def.body, def.wing, def.detail, def.id));
+        model.group.scale.setScalar(1.25);
+        this.scene.add(model.group);
+        let t = Math.random() * 6;
+        return {
+          group: model.group,
+          animate: (dt) => {
+            t += dt * 2.2;
+            model.prop.rotation.z += 45 * dt;
+            if (model.prop2) model.prop2.rotation.z -= 45 * dt;
+            animateEnemyParts(model, t);
+          },
+          gone: () => this.dropPlane(model.group),
+        };
+      },
     };
   }
 
@@ -2715,8 +2739,9 @@ export class Game {
     const armed = !!special && special.kind !== 'gunners';
     this.hud.special.classList.toggle('hidden', !armed);
     if (armed) {
-      this.hud.special.textContent = ready ? `🚀 ${ready}` : `🚀 ${Math.floor((this.ordnance.ready % 1) * 100)}%`;
-      this.hud.special.style.color = ready ? 'var(--accent)' : 'var(--text-dim)';
+      const left = this.ordnance.left;
+      this.hud.special.textContent = left ? `🔥 ${Math.ceil(left)}s` : ready ? `🚀 ${ready}` : `🚀 ${Math.floor((this.ordnance.ready % 1) * 100)}%`;
+      this.hud.special.style.color = ready || left ? 'var(--accent)' : 'var(--text-dim)';
     }
     (this.hud.fuelbar as HTMLElement).style.width = `${Math.max(0, this.fuel)}%`;
     (this.hud.fuelbar as HTMLElement).style.background =
