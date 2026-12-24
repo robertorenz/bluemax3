@@ -37,7 +37,7 @@ unlock order (XP in brackets; the first five are free):
   circles the nearest target on the left, moving to the next when that one is gone; let go
   or steer to break away. It also picks off fighters that pass to port.
 
-**Special weapons (X):** 41 aircraft carry one, named on their hangar card. Each has a few
+**Special weapons (X):** 42 aircraft carry one, named on their hangar card. Each has a few
 shots that recharge in flight and refill whenever you land; the 🚀 counter shows what is ready.
 
 | Weapon | Aircraft |
@@ -52,7 +52,7 @@ shots that recharge in flight and refill whenever you land; the 🚀 counter sho
 | Special rounds: 8 seconds of fast, deadly gunfire that cannot overheat | Albatros, Fokker D.VII, Spitfire |
 | A stick of small bombs in one run | Eindecker, P-26, P-40 |
 | Sonic boom: a shock wave that downs every aircraft in sight, with their bullets | SR-71 |
-| Gunners who fire by themselves, no key needed | Bristol, Stuka, He 111, Avenger, B-17 |
+| Gunners who fire by themselves, no key needed | Bristol, Stuka, He 111, Avenger, Catalina, B-17 |
 
 `src/specials.ts` lists what each aircraft carries; `src/ordnance.ts` fires, steers and bursts it.
 

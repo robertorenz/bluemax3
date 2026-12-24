@@ -52,6 +52,7 @@ export const SPECIALS: Partial<Record<PlaneType, Special>> = {
   i16: airRockets('RS-82 rockets', 6),
   stuka: gunners('Rear gunner', 380),
   he111: gunners('Gunners', 320),
+  catalina: gunners('Blister gunners', 340),
   tbf: gunners('Turret gunner', 340),
   b17: gunners('Gunners all round', 300, true),
   spitfire: rounds('De Wilde rounds'),
