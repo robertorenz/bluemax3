@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "models": "node scripts/models.mjs"
+    "models": "node scripts/models.mjs",
+    "thumbs": "node scripts/thumbs.mjs"
   },
   "devDependencies": {
     "@types/three": "^0.185.1",

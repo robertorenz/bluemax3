@@ -1,0 +1,69 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Recording hangar pictures</title>
+<body style="background:#1e2c3c;color:#d8e4ee;font:14px sans-serif">
+<p id="log">Starting…</p>
+<script type="module">
+// Opened by scripts/thumbs.mjs: spins every aircraft and posts the frames back as animated WebP.
+import { PLANES } from '/src/planes.ts';
+import { PLANE_STYLES } from '/src/aircraft/index.ts';
+import { Turntable, THUMB_W, THUMB_H } from '/src/turntable.ts';
+
+const FRAMES = 60, MS = 100, QUALITY = 0.72;
+const only = new URLSearchParams(location.search).get('only')?.split(',').filter(Boolean) ?? [];
+
+const u24 = (n) => [n & 255, (n >> 8) & 255, (n >> 16) & 255];
+const u32 = (n) => [...u24(n), (n >>> 24) & 255];
+const chunk = (tag, body) => [new TextEncoder().encode(tag), new Uint8Array(u32(body.length)), body, new Uint8Array(body.length & 1)];
+const join = (parts) => {
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let at = 0;
+  for (const p of parts) { out.set(p, at); at += p.length; }
+  return out;
+};
+
+/** The image chunks of one still WebP. */
+function picture(file) {
+  const view = new DataView(file.buffer), keep = [];
+  for (let at = 12; at < file.length;) {
+    const tag = String.fromCharCode(...file.subarray(at, at + 4)), size = view.getUint32(at + 4, true), end = at + 8 + size + (size & 1);
+    if (tag === 'ALPH' || tag === 'VP8 ' || tag === 'VP8L') keep.push(file.subarray(at, end));
+    at = end;
+  }
+  return join(keep);
+}
+
+/** Wrap still WebP frames of one size in an endlessly looping animation. */
+function animate(stills) {
+  const size = [...u24(THUMB_W - 1), ...u24(THUMB_H - 1)];
+  const body = join([
+    new TextEncoder().encode('WEBP'),
+    ...chunk('VP8X', new Uint8Array([0x12, 0, 0, 0, ...size])), // has alpha, is animated
+    ...chunk('ANIM', new Uint8Array(6)),                        // clear background, loop for ever
+    ...stills.flatMap((s) => chunk('ANMF', join([new Uint8Array([0, 0, 0, 0, 0, 0, ...size, ...u24(MS), 0x02]), picture(s)]))), // each frame replaces the last
+  ]);
+  return join(chunk('RIFF', body));
+}
+
+const post = (path, body) => fetch(path, { method: 'POST', body });
+try {
+  const table = new Turntable();
+  for (const { id: style } of PLANE_STYLES) for (const def of PLANES) {
+    if (only.length && !only.includes(def.id)) continue;
+    document.getElementById('log').textContent = `${style} / ${def.label}`;
+    table.load(def, style);
+    const stills = [];
+    for (let i = 0; i < FRAMES; i++) {
+      table.draw(i / FRAMES);
+      const blob = await new Promise((r) => table.canvas.toBlob(r, 'image/webp', QUALITY));
+      if (blob?.type !== 'image/webp') throw new Error('This browser cannot save WebP pictures; use Chrome or Edge.');
+      stills.push(new Uint8Array(await blob.arrayBuffer()));
+    }
+    await post(`/__thumb/${style}/${def.id}`, animate(stills));
+  }
+  await post('/__done', '');
+  document.getElementById('log').textContent = 'Done.';
+} catch (e) {
+  await post('/__done', String(e?.stack ?? e));
+}
+</script>

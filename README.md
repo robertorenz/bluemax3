@@ -271,7 +271,13 @@ depth. Run [`bluemax3d/BLUEMAX3D.PRG`](bluemax3d/BLUEMAX3D.PRG); details in
 npm install
 npm run dev      # dev server at http://localhost:5173
 npm run build    # type-check + production build to dist/
+npm run thumbs   # re-record the hangar's spinning pictures (needs Chrome or Edge)
 ```
+
+The hangar menu shows recordings of the models, so it opens without building any. They are
+animated WebP files in `public/thumbs/<style>/`, made by `scripts/thumbs.mjs`. After adding or
+changing an aircraft run `npm run thumbs -- <id>` and commit the result; a plane with no
+recording is drawn live as a still picture instead.
 
 ## Deployment
 

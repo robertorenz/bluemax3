@@ -6,8 +6,9 @@ import {
   makeBalloon, makeEnemyBomber, makeLocomotive, makeTrainCar, makeWarship,
   makeHangar, makeLighthouse, makeControlTower,
 } from './models';
-import { PLANES, PLANE_MAP, DEFAULT_PLANE, type PlaneType } from './planes';
-import { PLANE_STYLES, getPlaneStyle, setPlaneStyle, setSkinCaching } from './aircraft';
+import { PLANES, PLANE_MAP, DEFAULT_PLANE, type PlaneDef, type PlaneType } from './planes';
+import { PLANE_STYLES, getPlaneStyle, setPlaneStyle, type PlaneStyle } from './aircraft';
+import { Turntable, thumbUrl } from './turntable';
 import {
   loadScores, addScore, qualifies, best, fetchGlobalScores, fetchRank, remoteEnabled,
   type ScoreEntry,
@@ -49,76 +50,32 @@ stored = LEGACY_PLANES[stored] ?? stored;
 let selectedPlane: PlaneType =
   PLANE_MAP[stored] && unlocked(stored) ? stored : DEFAULT_PLANE;
 
-let planeThumbs: Record<string, string> = {};
-let thumbRun = 0;
+/** Planes whose recorded picture is missing, waiting to be drawn from the model itself. */
+const undrawn: { img: HTMLImageElement; def: PlaneDef; style: PlaneStyle }[] = [];
+let drawing = false;
 
-/** Free a thumbnail model's private geometry and textures (shared materials are kept). */
-function disposeModel(obj: THREE.Object3D): void {
-  obj.traverse((o) => {
-    if (!(o instanceof THREE.Mesh)) return;
-    o.geometry.dispose();
-    const mats = Array.isArray(o.material) ? o.material : [o.material];
-    for (const m of mats) {
-      if (m.userData.shared) continue;
-      const st = m as THREE.MeshStandardMaterial;
-      st.map?.dispose();
-      st.normalMap?.dispose();
-      st.roughnessMap?.dispose();
-      m.dispose();
-    }
-  });
-}
-
-/**
- * Render each hangar model into a small transparent thumbnail, one per frame so
- * the menu stays responsive while the heavier photoreal skins are painted.
- */
-function renderPlaneThumbs(): void {
-  const run = ++thumbRun;
-  const W = 220, H = 130;
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-  renderer.setSize(W, H);
-  const scene = new THREE.Scene();
-  scene.add(new THREE.HemisphereLight(0xbfd6e8, 0x55584a, 1.15));
-  const sun = new THREE.DirectionalLight(0xfff2dd, 1.9);
-  sun.position.set(-4, 7, -5);
-  scene.add(sun);
-  const cam = new THREE.PerspectiveCamera(30, W / H, 0.1, 100);
-  cam.position.set(-9, 5.5, -10); // 3/4 front-left; models face -z
-  cam.lookAt(0, 1.1, 0.4);
-
-  const copy = document.createElement('canvas');
-  copy.width = W;
-  copy.height = H;
-  const ctx = copy.getContext('2d')!;
-  let i = 0;
+/** Stand in a still picture for a missing recording (see scripts/thumbs.mjs), one per task so the menu stays responsive. */
+function drawMissing(img: HTMLImageElement, def: PlaneDef): void {
+  undrawn.push({ img, def, style: getPlaneStyle() });
+  if (drawing) return;
+  drawing = true;
+  const table = new Turntable();
   const step = (): void => {
-    if (run !== thumbRun || i >= PLANES.length) {
-      renderer.dispose();
+    const next = undrawn.shift();
+    if (!next) {
+      table.dispose();
+      drawing = false;
       return;
     }
-    const def = PLANES[i++];
-    setSkinCaching(false);
-    const { group } = makePlane(def.form, def.body, def.wing, def.detail);
-    setSkinCaching(true);
-    // The camera suits a fighter; bigger aircraft are shrunk to fit the card.
-    const size = new THREE.Box3().setFromObject(group).getSize(new THREE.Vector3());
-    group.scale.setScalar(Math.min(1, 11 / Math.max(size.x, size.z)));
-    scene.add(group);
-    renderer.render(scene, cam);
-    ctx.clearRect(0, 0, W, H);
-    ctx.drawImage(renderer.domElement, 0, 0);
-    planeThumbs[def.id] = copy.toDataURL();
-    scene.remove(group);
-    disposeModel(group);
-    const img = document.querySelector<HTMLImageElement>(`#planeGrid img[data-plane="${def.id}"]`);
-    if (img) img.src = planeThumbs[def.id];
-    setTimeout(step, 0); // a task per model keeps the menu responsive, even in a background tab
+    if (next.img.isConnected) {
+      table.load(next.def, next.style);
+      table.draw();
+      next.img.src = table.canvas.toDataURL();
+    }
+    setTimeout(step, 0);
   };
-  step();
+  setTimeout(step, 0);
 }
-
-renderPlaneThumbs();
 
 // ---------------------------------------------------------------- scoring help
 
@@ -199,10 +156,9 @@ function buildScoreGrid(): void {
   }
   renderer.dispose();
 }
-buildScoreGrid();
 
 const helpEl = $('help');
-let scoreGridStale = false;
+let scoreGridStale = true; // built the first time it is opened, not while the menu loads
 $('helpBtn').addEventListener('click', () => {
   if (scoreGridStale) {
     $('scoreGrid').innerHTML = '';
@@ -226,9 +182,9 @@ function rebuildPlaneCards(): void {
 
     const icon = document.createElement('img');
     icon.className = 'p-thumb';
-    icon.dataset.plane = def.id;
-    if (planeThumbs[def.id]) icon.src = planeThumbs[def.id];
-    icon.alt = def.label;
+    icon.alt = ''; // the name is right below
+    icon.addEventListener('error', () => drawMissing(icon, def), { once: true });
+    icon.src = thumbUrl(def.id, getPlaneStyle());
     icon.draggable = false;
     const name = document.createElement('div');
     name.className = 'p-name';
@@ -247,7 +203,7 @@ function rebuildPlaneCards(): void {
       card.addEventListener('click', () => {
         selectedPlane = def.id;
         localStorage.setItem('bluemax-plane', selectedPlane);
-        rebuildPlaneCards();
+        grid.querySelectorAll('.plane-card').forEach((c) => c.classList.toggle('selected', c === card));
         game.choosePlane(selectedPlane); // live preview behind the menu
       });
     }
@@ -278,8 +234,6 @@ function buildStyleBar(): void {
       if (st.id === getPlaneStyle()) return;
       setPlaneStyle(st.id);
       buildStyleBar();
-      planeThumbs = {};
-      renderPlaneThumbs();
       rebuildPlaneCards();
       game.choosePlane(selectedPlane); // live preview behind the menu
       scoreGridStale = true;
