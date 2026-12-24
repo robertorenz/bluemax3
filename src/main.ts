@@ -557,7 +557,8 @@ function wireTouch(): void {
 // Fixed-ish timestep loop with a delta clamp so tab-switches don't teleport things.
 let last = performance.now();
 function frame(now: number): void {
-  const dt = Math.min((now - last) / 1000, 0.05);
+  // A frame's timestamp can predate `last` after a slow start; never run time backwards.
+  const dt = Math.max(0, Math.min((now - last) / 1000, 0.05));
   last = now;
   game.update(dt, now);
   requestAnimationFrame(frame);
