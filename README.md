@@ -11,8 +11,9 @@ selectable styles, from the original blocks to lofted, textured, weathered airfr
 ## Gameplay
 
 **Career progression:** every point you score adds to your career XP, which
-unlocks new aircraft. The hangar holds 25 aircraft spanning 1915–1983 — you start
-with the Fokker Eindecker, Sopwith Camel, and Fokker Dr.I, and work up through the
+unlocks new aircraft. The hangar holds 26 aircraft spanning 1915–1983 — you start
+with the Fokker Eindecker, Sopwith Camel, Fokker Dr.I, and a civilian Grumman AA-1
+trainer, and work up through the
 Albatros D.III, SPAD S.XIII, Sopwith Triplane, Bristol F.2, Fokker D.VII,
 P-26 Peashooter, Gloster Gladiator, Polikarpov I-16, Spitfire Mk I, Bf 109 E,
 P-40 Flying Tiger, P-38 Lightning (twin booms, 40 bombs), P-51 Mustang, the
@@ -104,7 +105,7 @@ The hangar menu has a **MODELS** switch with three looks for every aircraft
 | **Detailed** | Airframes lofted from real cross-sections and airfoil profiles: rounded fuselages, elliptical / tapered / rounded-tip wings with dihedral and sweep, proper fins and rudders, radial engines with visible cylinders, spinners, exposed inline cylinder heads and exhaust stacks, framed or bubble canopies with a pilot inside, V-strut undercarriages, spats, interplane and cabane struts with rigging wires. Skins are painted procedurally: doped-fabric rib tapes or panel lines, and period-correct roundels, crosses, stars, fin flashes and rudder stripes. |
 | **Photoreal** | The same airframes in their historical liveries: PC10 over clear-doped linen on the Camel and Bristol, *Black Maria*'s black cowl on the Sopwith Triplane, Fokker streaked dope on the Dr.I, printed lozenge wings on a blue and red D.VII, varnished plywood on the Albatros, French five-colour camouflage on the SPAD, Army blue and yellow on the P-26, RAF Dark Earth / Dark Green with Sky undersides, with squadron codes on the Spitfire and Gladiator, Luftwaffe splinter with mottled flanks and a yellow nose on the Bf 109, late-war greens on the Me 262, two greys on the Ho 229, the Flying Tigers' shark mouth on the P-40, olive drab over neutral grey on the P-38, bare metal with invasion stripes on the Mustang, Navy tri-colour on the Avenger, Soviet green over blue on the I-16. Over that: sun-faded mottle, panel lines and rivet rows baked into normal maps, exhaust staining, chipped leading edges, roughness/metalness maps and sky reflections on canopies and bare metal. Heavier on the GPU; skins are built once and cached. |
 
-**Scratch-built aircraft.** All 25 aircraft have their own hand-modelled airframe
+**Scratch-built aircraft.** All 26 aircraft have their own hand-modelled airframe
 (`src/aircraft/scratch/`), used by every style. They are laid out in metres from
 the real types' dimensions, still entirely in code with no asset files:
 
@@ -135,6 +136,8 @@ the real types' dimensions, still entirely in code with no asset files:
 - **TBF Avenger** — torpedo-bay belly, long greenhouse, ball turret.
 - **Me 262** — triangular shark-nosed fuselage, swept wing, underslung jets.
 - **Ho 229** — all wing, with buried jets, a bat tail and tip drag-rudder slots.
+- **Grumman AA-1** — sliding canopy, two seats side by side, castering nosewheel, white and
+  orange paint with checkered tips.
 - **F-14A Tomcat** — wings spread, fixed gloves, two crew, Phoenix missiles between the
   engines, black fins with skull and crossbones.
 - **F-15C Eagle** — raked box intakes, upright twin fins on tail booms, snag-toothed tailplane.

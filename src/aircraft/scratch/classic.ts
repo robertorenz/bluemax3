@@ -241,10 +241,18 @@ export function airscrew(c: (n: number) => Mat, propR: number, bladeZ: number, b
   return g;
 }
 
-export function flyer(c: (n: number) => Mat, y: number, z: number, modern = false): THREE.Group {
+export function flyer(c: (n: number) => Mat, y: number, z: number, crew: 'ace' | 'jet' | 'civil' = 'ace'): THREE.Group {
   const g = new THREE.Group();
   g.position.set(0, y, z);
-  if (modern) { // flight suit, hard helmet, dark visor, oxygen mask
+  if (crew === 'civil') { // shirt, hair, headset, sunglasses
+    g.add(mesh(cube(0.36, 0.3, 0.24), c(0x4f7596), 0, -0.22, 0.03));
+    g.add(mesh(cube(0.16, 0.18, 0.15), c(C.skin), 0, 0.05, -0.03));
+    g.add(mesh(new THREE.IcosahedronGeometry(0.115, 1), c(0x4a3426), 0, 0.11, 0.025));
+    g.add(mesh(cube(0.25, 0.08, 0.07), c(C.gun), 0, 0.07, 0.02));
+    g.add(mesh(cube(0.15, 0.04, 0.03), c(C.black), 0, 0.075, -0.11));
+    return g;
+  }
+  if (crew === 'jet') { // flight suit, hard helmet, dark visor, oxygen mask
     g.add(mesh(cube(0.4, 0.3, 0.26), c(0x55603f), 0, -0.22, 0.03));
     g.add(mesh(new THREE.IcosahedronGeometry(0.145, 1), c(0xdfe2e2), 0, 0.09, 0.02));
     g.add(mesh(cube(0.2, 0.09, 0.05), c(C.black), 0, 0.09, -0.115));

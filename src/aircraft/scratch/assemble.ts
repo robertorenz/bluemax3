@@ -31,7 +31,11 @@ export type Role = keyof typeof NAMED | number;
 export interface Mark { x: number; f: number; r: number; kind?: Insignia }
 /** A marking on the flank or rudder. */
 export interface SideMark { z: number; y: number; r: number; kind?: Insignia }
-export interface Cockpit { z: number; half: number; width: number; depth?: number }
+export interface Cockpit { z: number; half: number; width: number; depth?: number; /** Two side by side, this far either side of the centreline. */ abreast?: number }
+/** Who is flying: a Great War or WWII pilot, a jet pilot, or a civilian. */
+export type Crew = 'ace' | 'jet' | 'civil';
+const crewOf = (d: Airframe): Crew => (d.modern ? 'jet' : d.civil ? 'civil' : 'ace');
+const places = (c: Cockpit): number[] => (c.abreast ? [-c.abreast, c.abreast] : [0]);
 
 export interface WingSpec {
   y: number; le: number; chord: number; tip: number;
@@ -92,6 +96,8 @@ export interface Airframe {
   insignia: Insignia;
   /** Jet-age cockpit: flying helmet and visor, black instrument panel. */
   modern?: boolean;
+  /** Light aircraft: headsets and shirtsleeves. */
+  civil?: boolean;
   /** The hull is flat facets laid in `fit`: no lofted fuselage, and no cockpit to see into. */
   faceted?: boolean;
   /** Cantilever wings flex a little under load. */
@@ -238,6 +244,7 @@ type Cut = (c: CanvasRenderingContext2D) => void;
 function paint(d: Airframe, tier: Tier, k: number, holes: Cut[]) {
   const G = d.girth ?? GIRTH;
   const worn = tier === 'photoreal';
+  const grimy = worn && !d.civil; // private owners wash their aircraft
   const S = (n: number) => Math.max(64, Math.round(n * (worn ? 1 : 0.5) * k));
   const relief = worn ? 2.3 : 1.4;
   const P = d.paint;
@@ -269,7 +276,7 @@ function paint(d: Airframe, tier: Tier, k: number, holes: Cut[]) {
         r.rect(0, -0.045, w.tip, 0.03, { c: tape, a: 0.3, h: 0.56 });
       }
       if (mark) insignia(r, mark.kind ?? d.insignia, mark.x, -(w.lead(mark.x) + (w.trail(mark.x) - w.lead(mark.x)) * mark.f), mark.r);
-      if (worn) for (let i = 0; i < 20; i++) r.stain(0.2 + rnd() * (w.tip - 0.6), -0.05 - rnd() * 0.35, 0, -0.35 - rnd() * 0.5, 0.03 + rnd() * 0.07, '34,24,10', 0.12 + rnd() * 0.12);
+      if (grimy) for (let i = 0; i < 20; i++) r.stain(0.2 + rnd() * (w.tip - 0.6), -0.05 - rnd() * 0.35, 0, -0.35 - rnd() * 0.5, 0.03 + rnd() * 0.07, '34,24,10', 0.12 + rnd() * 0.12);
     }
     return { s, top, under };
   };
@@ -283,7 +290,7 @@ function paint(d: Airframe, tier: Tier, k: number, holes: Cut[]) {
     P.flank(r);
     finish(r, d.flex);
     if (d.side) insignia(r, d.side.kind ?? d.insignia, d.side.z, d.side.y - d.body(d.side.z).mid, d.side.r);
-    if (worn) {
+    if (grimy) {
       for (let i = 0; i < 20; i++) r.stain(z0 + rnd() * 0.5, -0.7 + rnd() * 0.75, 0.8 + rnd() * 2.2, 0.08, 0.04 + rnd() * 0.08, '30,20,8', 0.16 + rnd() * 0.2);
       r.stain(z0, -0.78, 3.2, 0.32, 0.2, '40,26,10', 0.45);
     }
@@ -294,7 +301,7 @@ function paint(d: Airframe, tier: Tier, k: number, holes: Cut[]) {
   const plate = metal.region(0, 0, 1, 1, { u0: Math.min(0, d.metal[0]), u1: d.metal[1] + 0.08, v0: -G, v1: G });
   P.metal(plate);
   plate.grain(0.14);
-  if (worn) {
+  if (grimy) {
     plate.mottle([[0.4, 0.3], [0.1, 0.18]]);
     for (let i = 0; i < 22; i++) plate.stain(0.3 + rnd() * 0.3, -1 + rnd() * 1.1, 0.3 + rnd() * 0.4, 0, 0.02 + rnd() * 0.05, '40,26,10', 0.25 + rnd() * 0.3);
   }
@@ -523,22 +530,26 @@ function buildSmooth(d: Airframe, tier: Tier): PlaneModel {
 
   // ---- cockpits
   const zc = d.cockpit.z;
-  seats.forEach(({ z: zc, half, width, depth = 0.9 }, n) => {
+  const plain = d.modern || d.civil;
+  seats.forEach((seat, n) => {
+  const { z: zc, half, width, depth = 0.9 } = seat;
   const top = d.body(zc).top;
   a.add(lining(d.body, zc, half, width, depth));
   const floor = part(new THREE.CircleGeometry(1, 20), mats.inside(), 0, top - depth + 0.01, zc, -Math.PI / 2);
   floor.scale.set(width + 0.03, half + 0.03, 1);
   a.add(floor);
-  a.add(part(box(0.42, 0.44, 0.05), d.modern ? gunM : leather, 0, top - 0.49, zc + half * 0.75, -0.15));
-  a.add(part(box(0.52, 0.18, 0.025), d.modern ? gunM : mats.ash(), 0, top - 0.25, zc - half * 0.9));
+  a.add(part(box(0.42, 0.44, 0.05), plain ? gunM : leather, 0, top - 0.49, zc + half * 0.75, -0.15));
+  a.add(part(box(0.52, 0.18, 0.025), plain ? gunM : mats.ash(), 0, top - 0.25, zc - half * 0.9));
   for (const x of [-0.15, 0, 0.15]) {
-    a.add(part(rod(0.042, 0.02, 16), d.modern ? steel : mats.brass(), x, top - 0.24, zc - half * 0.9 + 0.02, Math.PI / 2));
+    a.add(part(rod(0.042, 0.02, 16), plain ? steel : mats.brass(), x, top - 0.24, zc - half * 0.9 + 0.02, Math.PI / 2));
     a.add(part(rod(0.034, 0.022, 16), mats.scarf(), x, top - 0.24, zc - half * 0.9 + 0.021, Math.PI / 2));
   }
   a.add(part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(hatches[n].rim, true), 80, d.canopy ? 0.016 : 0.028, 8, true), d.canopy ? gunM : leather));
-  const man = pilot(d.modern);
-  man.position.set(0, top + (d.canopy ? 0.03 : 0.13), zc + 0.1);
-  a.add(man);
+  for (const x of places(seat)) {
+    const man = pilot(crewOf(d));
+    man.position.set(x, top + (d.canopy ? 0.03 : 0.13), zc + 0.1);
+    a.add(man);
+  }
   if (d.canopy) return;
   const screen = part(new THREE.PlaneGeometry(0.34, 0.2), mats.glass(), 0, top + 0.13, zc - half - 0.03, -0.35);
   screen.castShadow = false;
@@ -787,10 +798,15 @@ function buildLow(d: Airframe): PlaneModel {
   });
 
   // ---- cockpit and guns
-  for (const { z: zc, half, width } of d.faceted ? [] : [d.cockpit, ...(d.crew ?? [])]) {
+  for (const seat of d.faceted ? [] : [d.cockpit, ...(d.crew ?? [])]) {
+  const { z: zc, half, width } = seat;
   const top = d.body(zc).top;
   low.cockpit(a, c, top - 0.01, zc, width, half, Math.atan2(d.body(zc - 0.2).top - d.body(zc + 0.2).top, 0.4));
-  a.add(low.flyer(c, top + (d.canopy ? 0.06 : 0.16), zc + 0.08, d.modern));
+  for (const x of places(seat)) {
+    const man = low.flyer(c, top + (d.canopy ? 0.06 : 0.16), zc + 0.08, crewOf(d));
+    man.position.x = x;
+    a.add(man);
+  }
   }
   if (d.canopy) {
     const K = d.canopy.keys;

@@ -611,15 +611,29 @@ export function wheel(r: number, cover: THREE.Material): THREE.Group {
   return g;
 }
 
-/** Pilot from the chest up: leather coat, flying helmet, goggles, and a scarf; or a flight suit, visor and mask. Origin at the chin. */
-export function pilot(modern = false): THREE.Group {
+/** Pilot from the chest up: leather coat, flying helmet, goggles, and a scarf; a flight suit, visor and mask; or a shirt and headset. Origin at the chin. */
+export function pilot(crew: 'ace' | 'jet' | 'civil' = 'ace'): THREE.Group {
   const g = new THREE.Group();
   const ball = (r: number, sx: number, sy: number, sz: number, mat: THREE.Material, x: number, y: number, z: number) => {
     const m = part(new THREE.SphereGeometry(r, 18, 14), mat, x, y, z);
     m.scale.set(sx, sy, sz);
     g.add(m);
   };
-  if (modern) {
+  if (crew === 'civil') {
+    const shirt = sharedMat('sb-shirt', () => plainMat(0x4f7596, 0.85, 0)), hair = sharedMat('sb-hair', () => plainMat(0x4a3426, 0.9, 0));
+    ball(0.18, 1.08, 1.0, 0.72, shirt, 0, -0.25, 0.03);
+    for (const s of [-1, 1]) ball(0.085, 1, 1.35, 1, shirt, s * 0.18, -0.27, -0.02);
+    ball(0.05, 1, 1.4, 1, mats.face(), 0, -0.06, 0.01);
+    ball(0.1, 0.84, 1.06, 0.98, mats.face(), 0, 0.055, -0.014);
+    ball(0.103, 0.9, 0.9, 1.0, hair, 0, 0.095, 0.014);
+    for (const s of [-1, 1]) {
+      ball(0.036, 0.6, 1.1, 1, mats.gun(), s * 0.096, 0.06, 0.0);
+      g.add(part(new THREE.CircleGeometry(0.026, 14), mats.gun(), s * 0.036, 0.07, -0.112, 0, Math.PI));
+    }
+    g.add(part(new THREE.TorusGeometry(0.104, 0.009, 6, 20, Math.PI), mats.gun(), 0, 0.1, 0.0));
+    return g;
+  }
+  if (crew === 'jet') {
     const suit = sharedMat('sb-suit', () => plainMat(0x55603f, 0.8, 0)), shellMat = sharedMat('sb-helmet', () => plainMat(0xdfe2e2, 0.3, 0));
     const visor = sharedMat('sb-visor', () => plainMat(0x14171b, 0.08, 0.3));
     ball(0.2, 1.12, 1.0, 0.72, suit, 0, -0.27, 0.03);
