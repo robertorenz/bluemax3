@@ -1,5 +1,7 @@
+import type * as THREE from 'three';
 import type { Builder, Role } from './assemble';
-import { V, ribsAt, tipCurve, type Pt } from './kit';
+import { V, ribsAt, tipCurve, type Pt, type SectionFn } from './kit';
+import type { Region } from './paint';
 
 /** Shapes and fittings several types share. */
 
@@ -80,4 +82,26 @@ export function missile(b: Builder, x: number, y: number, z: number, len: number
     b.box(r * span * 2, 0.014, len * deep, 0x8b9297, x, y, z + len * at);
     b.box(0.014, r * span * 2, len * deep, 0x8b9297, x, y, z + len * at);
   }
+}
+
+/** Point on a lofted hull at station z, `t` radians round from the crown, lifted `out` metres off the skin. */
+export function skinPoint(at: SectionFn, z: number, t: number, out = 0): THREE.Vector3 {
+  const s = at(z), c = Math.cos(t), up = c >= 0, k = 2 / (up ? s.kt : s.kb), h = up ? s.top - s.mid : s.mid - s.bot;
+  return V(Math.sign(t) * (s.w + out) * Math.pow(Math.abs(Math.sin(t)), k), s.mid + Math.sign(c) * (h + out) * Math.pow(Math.abs(c), k), z);
+}
+
+/** Window pane lying on the starboard skin between two stations and two angles from the crown, for `facets`. */
+export function pane(at: SectionFn, z0: number, z1: number, t0: number, t1: number, n = 3): THREE.Vector3[][] {
+  const p = (i: number, j: number) => skinPoint(at, z0 + ((z1 - z0) * i) / n, t0 + ((t1 - t0) * j) / n, 0.035);
+  return Array.from({ length: n * n }, (_, q) => {
+    const i = Math.floor(q / n), j = q % n;
+    return [[p(i, j), p(i + 1, j), p(i + 1, j + 1)], [p(i, j), p(i + 1, j + 1), p(i, j + 1)]];
+  }).flat();
+}
+
+/** Panel joints drawn wide enough to read on an aircraft shown at about a quarter of its size. */
+export function seams(r: Region, us: number[], vs: number[]): void {
+  const { u0, u1, v0, v1 } = r.m, ink = { c: 'rgba(20,24,28,0.45)', h: 0.4 };
+  for (const u of us) r.line((c) => { c.moveTo(u, v0); c.lineTo(u, v1); }, 0.045, ink);
+  for (const v of vs) r.line((c) => { c.moveTo(u0, v); c.lineTo(u1, v); }, 0.045, ink);
 }

@@ -27,6 +27,8 @@ import { F18 } from './f18';
 import { F117 } from './f117';
 import { SR71 } from './sr71';
 import { AA1 } from './aa1';
+import { B52 } from './b52';
+import { B2 } from './b2';
 
 /** Every scratch-built aircraft, in every style. */
 export const SCRATCH: Record<Airframe, (style: Style) => PlaneModel> = {
@@ -56,4 +58,6 @@ export const SCRATCH: Record<Airframe, (style: Style) => PlaneModel> = {
   f117: (s) => assemble(F117, s),
   sr71: (s) => assemble(SR71, s),
   aa1: (s) => assemble(AA1, s),
+  b52: (s) => assemble(B52, s),
+  b2: (s) => assemble(B2, s),
 };

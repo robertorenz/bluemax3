@@ -174,6 +174,14 @@ export const PLANES: PlaneDef[] = [
     form: { airframe: 'sr71', fuselage: 'slim', nose: 'spinner', nation: 'us', era: 'ww2', gear: 'retract', wings: [] },
     steer: 58, climb: 23, dive: 30, bombs: 30, gunMs: 85,
     body: 0x404750, wing: 0x4a525b, detail: 0x343a42, xp: 150000 },
+  { id: 'b52', label: 'B-52 Stratofortress', year: 1961, desc: 'Eight engines, 80 bombs: slow, huge, unstoppable',
+    form: { airframe: 'b52', fuselage: 'slim', nose: 'spinner', nation: 'us', era: 'ww2', gear: 'retract', wings: [] },
+    steer: 42, climb: 13, dive: 18, bombs: 80, gunMs: 120,
+    body: 0x7d868e, wing: 0x747d85, detail: 0x3f474e, xp: 175000 },
+  { id: 'b2', label: 'B-2 Spirit', year: 1997, desc: 'Stealth flying wing: 64 bombs and light on its feet',
+    form: { airframe: 'b2', fuselage: 'slim', nose: 'spinner', nation: 'us', era: 'ww2', gear: 'retract', wings: [] },
+    steer: 58, climb: 17, dive: 24, bombs: 64, gunMs: 100,
+    body: 0x5d6771, wing: 0x545e68, detail: 0x48515a, xp: 200000 },
 ];
 
 export const PLANE_MAP: Record<string, PlaneDef> =
@@ -191,4 +199,6 @@ export const JET_VOICES: Partial<Record<PlaneType, JetVoice>> = {
   f18: { whine: 3800, hiss: 1.05, roar: 0.95, burner: 0.9 },
   f117: { whine: 2600, hiss: 0.6, roar: 0.6, burner: 0 }, // shrouded exhausts, no afterburner
   sr71: { whine: 2400, hiss: 1.1, roar: 1.3, burner: 1.2 },
+  b52: { whine: 1700, hiss: 0.9, roar: 1.3, burner: 0 }, // eight big fans: a deep rumble
+  b2: { whine: 2200, hiss: 0.6, roar: 0.75, burner: 0 }, // buried and muffled
 };

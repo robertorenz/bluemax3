@@ -61,6 +61,8 @@ export interface WingSpec {
   cuts?: number[];
 }
 
+interface Leg { y: number; z: number; r: number; top: number }
+
 export interface Airframe {
   key: string;
   scale: number; offset: THREE.Vector3;
@@ -79,12 +81,12 @@ export interface Airframe {
    * `cant` leans twin fins outward and `rake` sweeps the rudder hinge aft (radians). With no `stab`
    * the whole tailplane moves; with neither, the fins do all the work.
    */
-  tail?: { hingeZ: number; y: number; stab?: Pt[]; elev?: Pt[]; fin?: Pt[]; keel?: Pt[]; rudder: Pt[]; rudderY: number; post?: number; twin?: number; cant?: number; rake?: number };
+  tail?: { hingeZ: number; y: number; stab?: Pt[]; elev?: Pt[]; fin?: Pt[]; keel?: Pt[]; rudder: Pt[]; rudderY: number; post?: number; twin?: number; cant?: number; rake?: number; /** Plate thickness, for large aircraft. */ thick?: number };
   /** Nacelles or booms, one each side. */
   pod?: { at: SectionFn; z0: number; z1: number; x: number; girth: number };
   gear?: { y: number; z: number; track: number; r: number; legs: [THREE.Vector3, THREE.Vector3]; leg: Role; cover: number };
-  /** Retracting undercarriage, down only for landing; `third` is the tail or nose wheel. */
-  retract?: { x: number; y: number; z: number; r: number; top: number; door: number; third: { y: number; z: number; r: number; top: number } };
+  /** Retracting undercarriage, down only for landing; `third` is the tail or nose wheel, `more` further pairs, `leg` the strut radius. */
+  retract?: Leg & { x: number; door: number; leg?: number; third?: Leg; more?: (Leg & { x: number })[] };
   /** Cowl guns; x = 0 for a single one. */
   guns?: { x: number; y: number; z: number };
   /** Extra muzzle-flash positions, for guns modelled in `fit`. */
@@ -100,6 +102,8 @@ export interface Airframe {
   civil?: boolean;
   /** The hull is flat facets laid in `fit`: no lofted fuselage, and no cockpit to see into. */
   faceted?: boolean;
+  /** The crew sit behind windows laid in `fit`: no open cockpit in the hull. */
+  sealed?: boolean;
   /** Cantilever wings flex a little under load. */
   flex?: boolean;
   paint: {
@@ -417,20 +421,21 @@ function hoops(d: Airframe, seg: number, sides: number): THREE.BufferGeometry[] 
 /** Retracted out of sight in flight; the game shows it for landing. */
 function undercarriage(d: Airframe, leg: (p: THREE.Vector3, q: THREE.Vector3) => THREE.Object3D, wheelAt: (x: number, y: number, z: number, r: number) => THREE.Object3D, door: THREE.Material): THREE.Group {
   // Legs run on into the wing, so no daylight shows at the root.
-  const g = new THREE.Group(), R = { ...d.retract!, top: d.retract!.top + 0.12 };
-  for (const s of [-1, 1]) {
+  const g = new THREE.Group(), main = d.retract!;
+  for (const pair of [main, ...(main.more ?? [])]) for (const s of [-1, 1]) {
+    const R = { ...pair, top: pair.top + 0.12 };
     g.add(leg(V(s * R.x, R.top, R.z), V(s * R.x, R.y, R.z)), wheelAt(s * R.x, R.y, R.z, R.r));
     g.add(part(box(0.03, (R.top - R.y) * 0.75, R.r * 1.3), door, s * (R.x + 0.11), R.y + (R.top - R.y) * 0.6, R.z));
   }
-  const t = R.third;
-  g.add(leg(V(0, t.top, t.z), V(0, t.y, t.z)), wheelAt(0, t.y, t.z, t.r));
+  const t = main.third;
+  if (t) g.add(leg(V(0, t.top, t.z), V(0, t.y, t.z)), wheelAt(0, t.y, t.z, t.r));
   mergeStatics(g);
   g.visible = false;
   return g;
 }
 
 function buildSmooth(d: Airframe, tier: Tier): PlaneModel {
-  const seats = d.faceted ? [] : [d.cockpit, ...(d.crew ?? [])];
+  const seats = d.faceted || d.sealed ? [] : [d.cockpit, ...(d.crew ?? [])];
   const hatches = seats.map((s) => opening(d.body, s.z, s.half, s.width));
   const M = paintedSet(`${d.key}-${tier}`, (k) => {
     const p = paint(d, tier, k, hatches.map((h) => h.cut));
@@ -594,7 +599,7 @@ function buildSmooth(d: Airframe, tier: Tier): PlaneModel {
     rig.push([V(s * W.legs[0].x, W.legs[0].y, W.legs[0].z), V(-s * (W.track - 0.12), W.y + 0.05, W.z)]);
   }
   if (W) a.add(part(rod(0.02, W.track * 2 + 0.2, 10), steel, 0, W.y, W.z, 0, 0, Math.PI / 2));
-  const gear = d.retract && undercarriage(d, (p, q) => tube(p, q, 0.04, mats.alu()), (x, y, z, r) => {
+  const gear = d.retract && undercarriage(d, (p, q) => tube(p, q, d.retract!.leg ?? 0.04, mats.alu()), (x, y, z, r) => {
     const w = wheel(r, mats.alu());
     w.position.set(x, y, z);
     return w;
@@ -614,7 +619,7 @@ function buildSmooth(d: Airframe, tier: Tier): PlaneModel {
       a.add(stab);
     }
     if (T.elev) {
-      const e = hinged(tailPlate(flip(T.elev), 'h', T.stab ? 0.04 : 0.09, hE, uv, M.tail), hE);
+      const e = hinged(tailPlate(flip(T.elev), 'h', T.thick ?? (T.stab ? 0.04 : 0.09), hE, uv, M.tail), hE);
       a.add(e);
       elevators.push(e);
     }
@@ -626,11 +631,11 @@ function buildSmooth(d: Airframe, tier: Tier): PlaneModel {
   for (const x of T.twin ? [-T.twin, T.twin] : [0]) {
     const hR = V(0, T.rudderY, T.post ?? d.post);
     for (const outline of [T.fin, T.keel]) if (outline) {
-      const m = stat(tailPlate(outline, 'v', d.flex ? 0.07 : 0.05, hR, uvV, M.tail));
+      const m = stat(tailPlate(outline, 'v', T.thick ?? (d.flex ? 0.07 : 0.05), hR, uvV, M.tail));
       m.position.copy(hR).setX(x);
       a.add(canted(m, x, T.cant));
     }
-    const plate = tailPlate(T.rudder, 'v', d.flex ? 0.06 : 0.04, hR, uvV, M.tail);
+    const plate = tailPlate(T.rudder, 'v', T.thick ? T.thick * 0.85 : d.flex ? 0.06 : 0.04, hR, uvV, M.tail);
     const rudder = hinged(plate, hR);
     rudder.position.x = x;
     alignRudder(rudder, plate, x, T.cant, T.rake);
@@ -798,7 +803,7 @@ function buildLow(d: Airframe): PlaneModel {
   });
 
   // ---- cockpit and guns
-  for (const seat of d.faceted ? [] : [d.cockpit, ...(d.crew ?? [])]) {
+  for (const seat of d.faceted || d.sealed ? [] : [d.cockpit, ...(d.crew ?? [])]) {
   const { z: zc, half, width } = seat;
   const top = d.body(zc).top;
   low.cockpit(a, c, top - 0.01, zc, width, half, Math.atan2(d.body(zc - 0.2).top - d.body(zc + 0.2).top, 0.4));
@@ -836,7 +841,7 @@ function buildLow(d: Airframe): PlaneModel {
     a.add(low.bar(V(s * l.x, l.y + 0.03, l.z), V(s * (W.track - 0.12), W.y + 0.03, W.z), 0.05, col(W.leg), 0.09));
   }
   if (W) low.wheels(a, c, W.r, W.track, W.y, W.z, W.cover);
-  const gear = d.retract && undercarriage(d, (p, q) => low.bar(p, q, 0.08, c(NAMED.alu)), (x, y, z, r) => wheelAt(x, y, z, r, NAMED.alu), c(d.retract.door));
+  const gear = d.retract && undercarriage(d, (p, q) => low.bar(p, q, (d.retract!.leg ?? 0.04) * 2, c(NAMED.alu)), (x, y, z, r) => wheelAt(x, y, z, r, NAMED.alu), c(d.retract.door));
   if (gear) a.add(gear);
 
   // ---- tail
@@ -850,7 +855,7 @@ function buildLow(d: Airframe): PlaneModel {
       a.add(stab);
     }
     if (T.elev) {
-      const e = hinged(low.plate(flip(T.elev), 'h', T.stab ? 0.06 : 0.1, hE, c(L.tailplane)), hE);
+      const e = hinged(low.plate(flip(T.elev), 'h', T.thick ?? (T.stab ? 0.06 : 0.1), hE, c(L.tailplane)), hE);
       a.add(e);
       elevators.push(e);
     }
@@ -858,7 +863,7 @@ function buildLow(d: Airframe): PlaneModel {
   for (const x of T.twin ? [-T.twin, T.twin] : [0]) {
   const post = T.post ?? d.post, hR = V(0, T.rudderY, post);
   for (const outline of [T.fin, T.keel]) if (outline) {
-    const m = stat(low.plate(outline, 'v', d.flex ? 0.09 : 0.07, hR, c(L.fin)));
+    const m = stat(low.plate(outline, 'v', T.thick ?? (d.flex ? 0.09 : 0.07), hR, c(L.fin)));
     m.position.copy(hR).setX(x);
     a.add(canted(m, x, T.cant));
   }
@@ -870,7 +875,7 @@ function buildLow(d: Airframe): PlaneModel {
   const n = L.rudder.length;
   L.rudder.forEach((color, i) => {
     const cut = n === 1 ? T.rudder : low.clip(T.rudder, z0 + ((z1 - z0) * i) / n, z0 + ((z1 - z0) * (i + 1)) / n);
-    leaf.add(stat(low.plate(cut, 'v', 0.06, hR, c(color))));
+    leaf.add(stat(low.plate(cut, 'v', T.thick ? T.thick * 0.85 : 0.06, hR, c(color))));
   });
   const q = d.rudderMark;
   if (q) low.emblem(q.kind ?? d.insignia, q.z - post, q.y - T.rudderY, q.r).forEach(([shape, color], i) => {
