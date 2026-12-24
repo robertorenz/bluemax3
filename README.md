@@ -37,6 +37,22 @@ unlock order (XP in brackets; the first five are free):
   circles the nearest target on the left, moving to the next when that one is gone; let go
   or steer to break away. It also picks off fighters that pass to port.
 
+**Special weapons (X):** 28 aircraft carry one, named on their hangar card. Each has a few
+shots that recharge in flight and refill whenever you land; the 🚀 counter shows what is ready.
+
+| Weapon | Aircraft |
+|--------|----------|
+| Homing missiles, each to its own target | F-4, MiG-21, F-14 (six Phoenixes at once), F-15, F-16, F/A-18, Su-27, F-22 |
+| Rockets fired straight ahead at aircraft | Camel, SPAD, I-16, Me 262 (24 at once), F-86 |
+| Rockets aimed at the ground ahead | P-38, Corsair, P-47, Mosquito, Harrier |
+| Guided bombs that steer to their targets | F-117A (two), B-2 (eight) |
+| Carpet bombing: 30 extra bombs | B-52 |
+| Heavy shells that burst near their target | MiG-15 |
+| Sonic boom that downs what is close by | SR-71 |
+| Gunners who fire by themselves, no key needed | Bristol, Stuka, He 111, Avenger, B-17 |
+
+`src/specials.ts` lists what each aircraft carries; `src/ordnance.ts` fires, steers and bursts it.
+
 **High scores:** arcade-style 3-letter initials feed a **shared global leaderboard**
 (Supabase, read/insert-only via row-level security), with a local top-10 fallback
 when offline. The HUD shows your all-time personal best.
@@ -72,6 +88,7 @@ automatically. Touch down early on the runway for a longer rollout and a fuller 
 | ↑ ↓ | Climb / dive (altitude) |
 | SPACE | Machine guns (they overheat — watch the GUNS bar); hold to circle a target in the AC-130 |
 | B | Drop bombs (hold to walk a stick of bombs across a target) |
+| X | Special weapon, on aircraft that have one (✨ button on touch screens) |
 | Z | Zoom in on your plane for 3 seconds (you keep flying) |
 | M | Mute sound effects |
 | N | Mute music |

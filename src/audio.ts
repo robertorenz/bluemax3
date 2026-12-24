@@ -392,6 +392,29 @@ export class AudioFx {
     src.stop(t + 0.1);
   }
 
+  /** A rocket motor lighting and rushing away. */
+  rocket(): void {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noise;
+    src.loop = true;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.value = 0.7;
+    bp.frequency.setValueAtTime(500, t);
+    bp.frequency.exponentialRampToValueAtTime(2600, t + 0.12);
+    bp.frequency.exponentialRampToValueAtTime(420, t + 0.75);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.2, t + 0.05);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.8);
+    src.connect(bp).connect(g).connect(this.sfx);
+    src.start(t, Math.random() * 0.5);
+    src.stop(t + 0.85);
+  }
+
   explosion(big = false): void {
     if (!this.ctx) return;
     const ctx = this.ctx;

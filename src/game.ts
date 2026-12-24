@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { AudioFx } from './audio';
+import { Ordnance, type Range } from './ordnance';
 import { P } from './palette';
 import type { PlaneModel } from './aircraft/types';
 import {
@@ -15,10 +16,14 @@ import {
   type AAGunModel, type RiverParams, type PlaneShape,
 } from './models';
 import { PLANE_MAP, DEFAULT_PLANE, JET_VOICES, bomberOf, foeOf, type Foe, type PlaneDef, type PlaneType } from './planes';
+import { SPECIALS } from './specials';
 
 export type { PlaneType };
 
 type EnemyKind = 'bi' | 'mono' | 'tri' | 'blimp' | 'balloon' | 'bomber';
+
+/** No keyboard to speak of: name the on-screen button instead of the key. */
+const TOUCH = 'ontouchstart' in window && matchMedia('(pointer: coarse)').matches;
 
 /** How far ahead of the nose a cannon's rounds meet the ground. */
 const STRAFE_RANGE = 115;
@@ -252,6 +257,8 @@ interface Bullet {
 interface Bomb {
   mesh: THREE.Group;
   giant?: boolean;
+  /** One of a carpet: a smaller burst. */
+  light?: boolean;
   vy: number;
   vz: number;
 }
@@ -276,6 +283,7 @@ export interface Hud {
   score: HTMLElement;
   lives: HTMLElement;
   bombs: HTMLElement;
+  special: HTMLElement;
   fuelbar: HTMLElement;
   altbar: HTMLElement;
   heatbar: HTMLElement;
@@ -344,6 +352,7 @@ export class Game {
   private groundObjs: GroundObj[] = [];
   private bullets: Bullet[] = [];
   private bombs: Bomb[] = [];
+  private ordnance = new Ordnance<AirEnemy, GroundObj>(this.ordnanceRange());
   private particles: Particle[] = [];
   private flashes: Flash[] = [];
 
@@ -761,6 +770,10 @@ export class Game {
     this.particles = [];
     this.flashes = [];
 
+    const special = SPECIALS[this.planeType] ?? null;
+    this.ordnance.reset(special);
+    if (special) this.showAlert(special.kind === 'gunners' ? `${special.name.toUpperCase()} ON BOARD` : `PRESS ${TOUCH ? '✨' : 'X'}: ${special.name.toUpperCase()}`);
+
     this.zoomT = -1;
     this.alt = 15;
     this.fuel = 100;
@@ -926,6 +939,7 @@ export class Game {
       this.updateGroundObjs(dt);
       this.updateBullets(dt);
       this.updateBombs(dt);
+      this.ordnance.update(dt, this.keys.has('x'), this.mode === 'flying');
       this.updateHud();
     }
 
@@ -1114,14 +1128,14 @@ export class Game {
       this.now > this.invulnUntil || Math.floor(this.now / 90) % 2 === 0;
   }
 
-  private dropBomb(giant?: boolean): void {
+  private dropBomb(giant?: boolean, light = false, dx = 0): void {
     const p = this.player.position;
-    this.audio.bombWhistle(Math.sqrt((2 * Math.max(1, p.y)) / GRAVITY));
+    if (!light) this.audio.bombWhistle(Math.sqrt((2 * Math.max(1, p.y)) / GRAVITY));
     const bomb = makeBomb();
     if (giant) bomb.scale.setScalar(2.6);
-    bomb.position.set(p.x, p.y - 0.8, p.z);
+    bomb.position.set(p.x + dx, p.y - 0.8, p.z);
     bomb.rotation.x = Math.PI / 2; // carried level, nose forward
-    this.bombs.push({ mesh: bomb, vy: 0, vz: 0, giant });
+    this.bombs.push({ mesh: bomb, vy: 0, vz: 0, giant, light });
     this.scene.add(bomb);
   }
 
@@ -1335,6 +1349,7 @@ export class Game {
     if (this.mode === 'landing') {
       if (this.pad && this.alt > 1) return; // not down yet
       this.fuel = Math.min(100, this.fuel + 45 * dt);
+      this.ordnance.rearm();
       this.bombsLeft = Math.min(this.maxBombs, this.bombsLeft + (this.def.giant ? 2.5 : 12) * dt); // ground crew rearming
       return;
     }
@@ -2257,25 +2272,7 @@ export class Game {
           const e = this.enemies[j];
           if (pos.distanceTo(e.group.position) < e.hitR) {
             dead = true;
-            if (--e.hp <= 0) {
-              const epos = e.group.position;
-              this.explode(epos, e.kind === 'blimp' || e.kind === 'balloon' ? 44 : 18);
-              if (e.kind === 'blimp') {
-                // A burning airship goes up along its whole length.
-                this.explode(epos.clone().add(new THREE.Vector3(0, 1, -6)), 18);
-                this.explode(epos.clone().add(new THREE.Vector3(0, -1, 6)), 18);
-              }
-              this.score += e.score;
-              if (e.ace) this.emitAchv('ace-hunter', 'Ace Hunter', 750);
-              const objKey = e.kind === 'blimp' ? 'zeppelin' : e.kind === 'balloon' ? 'balloon' : 'plane';
-              this.registerKill(
-                objKey,
-                e.ace ? 'ace' : e.kind === 'bomber' ? 'bomber' : objKey,
-              );
-              this.removeEnemy(j);
-            } else {
-              this.explode(pos, 4);
-            }
+            this.hitEnemy(e, 1, pos);
             break;
           }
         }
@@ -2286,6 +2283,27 @@ export class Game {
         this.bullets.splice(i, 1);
       }
     }
+  }
+
+  /** A round, rocket or blast strikes an enemy aircraft. */
+  private hitEnemy(e: AirEnemy, damage: number, at: THREE.Vector3): void {
+    e.hp -= damage;
+    if (e.hp > 0) {
+      this.explode(at, 4);
+      return;
+    }
+    const pos = e.group.position;
+    this.explode(pos, e.kind === 'blimp' || e.kind === 'balloon' ? 44 : 18);
+    if (e.kind === 'blimp') {
+      // A burning airship goes up along its whole length.
+      this.explode(pos.clone().add(new THREE.Vector3(0, 1, -6)), 18);
+      this.explode(pos.clone().add(new THREE.Vector3(0, -1, 6)), 18);
+    }
+    this.score += e.score;
+    if (e.ace) this.emitAchv('ace-hunter', 'Ace Hunter', 750);
+    const key = e.kind === 'blimp' ? 'zeppelin' : e.kind === 'balloon' ? 'balloon' : 'plane';
+    this.registerKill(key, e.ace ? 'ace' : e.kind === 'bomber' ? 'bomber' : key);
+    this.removeEnemy(this.enemies.indexOf(e));
   }
 
   private updateBombs(dt: number): void {
@@ -2299,7 +2317,8 @@ export class Game {
       b.mesh.rotation.x = Math.PI / 2 - Math.min(Math.PI / 2, -b.vy * 0.06); // noses over as it falls
 
       if (pos.y <= 0.4) {
-        this.detonate(pos, b.giant);
+        if (b.light) this.blast(pos, 9, 1, 12);
+        else this.detonate(pos, b.giant);
         this.drop(b.mesh);
         this.bombs.splice(i, 1);
       }
@@ -2334,6 +2353,55 @@ export class Game {
       if (o.hp <= 0) this.destroyGroundObj(o);
       else this.damageGroundObj(o);
     }
+  }
+
+  /** A lesser burst: hurts whatever stands within `reach` metres of it. */
+  private blast(at: THREE.Vector3, reach: number, damage: number, sparks = 9): void {
+    this.explode(at, sparks, 6);
+    for (const o of this.groundObjs) {
+      if (o.kind === 'runway' || isLane(o.kind) || o.dead) continue;
+      const pos = o.group.position;
+      if (Math.hypot(pos.x - at.x, pos.z - at.z) > reach + (STRUCT_HIT[o.kind]?.r ?? 3) * 0.5) continue;
+      o.hp -= damage;
+      if (o.hp <= 0) this.destroyGroundObj(o);
+      else if (o.hp <= GROUND_STATS[o.kind].hp * 0.5) this.damageGroundObj(o);
+    }
+  }
+
+  /** What the special weapons may see and do. */
+  private ordnanceRange(): Range<AirEnemy, GroundObj> {
+    return {
+      scene: this.scene,
+      now: () => this.now,
+      plane: () => this.player.position,
+      scroll: () => this.scroll,
+      enemies: () => this.enemies,
+      marks: () => this.groundObjs.filter((o) => !o.dead && GROUND_STATS[o.kind].score > 0),
+      hit: (e, damage, at) => this.hitEnemy(e, damage, at),
+      blast: (at, reach, damage) => this.blast(at, reach, damage),
+      spark: (at, count, size) => this.explode(at, count, size),
+      trail: (at, size) => {
+        const mesh = makeSmoke(0.95 * (0.3 + 0.7 * this.dayness));
+        mesh.userData.size = size;
+        mesh.scale.setScalar(0.01);
+        mesh.position.copy(at);
+        this.particles.push({ mesh, vel: new THREE.Vector3(0, 0.6, 0), grav: 0, life: 1.1, maxLife: 1.1 });
+        this.scene.add(mesh);
+      },
+      bomb: (dx) => this.dropBomb(false, true, dx),
+      tracer: (from, vel) => this.spawnBullet(from, vel, false),
+      shockwave: (at, reach) => {
+        for (const [geo, opacity0] of [[new THREE.SphereGeometry(1, 28, 18), 0.22], [new THREE.TorusGeometry(1, 0.035, 6, 48).rotateX(Math.PI / 2), 0.8]] as const) {
+          const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xeaf4fb, transparent: true, opacity: opacity0, depthWrite: false, side: THREE.DoubleSide }));
+          mesh.position.copy(at);
+          this.flashes.push({ mesh, life: 0.6, maxLife: 0.6, maxScale: reach, opacity0 });
+          this.scene.add(mesh);
+        }
+      },
+      sound: (kind) => (kind === 'gun' ? this.audio.gun() : kind === 'boom' ? this.audio.thunder(0) : this.audio.rocket()),
+      say: (text) => this.showAlert(text),
+      drop: (o) => this.drop(o),
+    };
   }
 
   /** Char the meshes and tilt the roof — the "damaged and burning" state. */
@@ -2633,6 +2701,13 @@ export class Game {
     const bombCount = Math.floor(this.bombsLeft);
     this.hud.bombs.textContent = `💣 ${bombCount}`;
     this.hud.bombs.style.color = bombCount <= Math.min(5, this.maxBombs / 6) ? 'var(--danger)' : 'var(--text)';
+    const special = SPECIALS[this.planeType], ready = Math.floor(this.ordnance.ready);
+    const armed = !!special && special.kind !== 'gunners';
+    this.hud.special.classList.toggle('hidden', !armed);
+    if (armed) {
+      this.hud.special.textContent = ready ? `🚀 ${ready}` : `🚀 ${Math.floor((this.ordnance.ready % 1) * 100)}%`;
+      this.hud.special.style.color = ready ? 'var(--accent)' : 'var(--text-dim)';
+    }
     (this.hud.fuelbar as HTMLElement).style.width = `${Math.max(0, this.fuel)}%`;
     (this.hud.fuelbar as HTMLElement).style.background =
       this.fuel < 25 ? 'var(--danger)' : 'var(--good)';

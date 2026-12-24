@@ -8,6 +8,7 @@ import {
 } from './models';
 import { ERAS, PLANES, PLANE_MAP, DEFAULT_PLANE, planesOf, type PlaneDef, type PlaneType } from './planes';
 import { PLANE_STYLES, getPlaneStyle, setPlaneStyle, type PlaneStyle } from './aircraft';
+import { SPECIALS } from './specials';
 import { Turntable, thumbUrl } from './turntable';
 import {
   loadScores, addScore, qualifies, best, fetchGlobalScores, fetchRank, remoteEnabled,
@@ -20,6 +21,7 @@ const hud: Hud = {
   score: $('score'),
   lives: $('lives'),
   bombs: $('bombs'),
+  special: $('special'),
   fuelbar: $('fuelbar'),
   altbar: $('altbar'),
   heatbar: $('heatbar'),
@@ -255,6 +257,13 @@ function planeCard(def: PlaneDef, grid: HTMLElement): HTMLElement {
   desc.className = 'p-desc';
   desc.textContent = `${def.year} · ${def.desc}`;
   card.append(icon, name, desc);
+  const special = SPECIALS[def.id];
+  if (special) {
+    const line = document.createElement('div');
+    line.className = 'p-special';
+    line.textContent = special.blurb;
+    card.appendChild(line);
+  }
 
   if (!isUnlocked) {
     const lock = document.createElement('div');
@@ -497,6 +506,7 @@ let touchEnabled = false;
 /** Joystick and buttons appear only on touch devices, and only while flying. */
 function updateTouchVisibility(): void {
   touchEl.classList.toggle('hidden', !(touchEnabled && game.state === 'playing'));
+  $('specialBtn').classList.toggle('hidden', (SPECIALS[selectedPlane]?.kind ?? 'gunners') === 'gunners');
 }
 
 function enableTouch(): void {
@@ -571,6 +581,7 @@ function wireTouch(): void {
   bindButton('fireBtn', ' ');
   bindButton('bombBtn', 'b');
   bindButton('zoomBtn', 'z');
+  bindButton('specialBtn', 'x');
 }
 
 // Fixed-ish timestep loop with a delta clamp so tab-switches don't teleport things.

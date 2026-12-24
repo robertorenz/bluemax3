@@ -72,11 +72,12 @@
       position: absolute;
       right: 24px;
       bottom: 30px;
-      display: flex;
-      flex-direction: column;
+      display: grid;
       gap: 16px;
       pointer-events: auto;
     }
+    .touch-buttons > * { grid-column: 2; }
+    #specialBtn { grid-area: 3 / 1; } /* beside the trigger */
     .touch-btn {
       width: 76px;
       height: 76px;
@@ -128,18 +129,6 @@
       #menu .eras { gap: 4px; }
       #menu .era-btn { font-size: 10px; padding: 4px 7px; letter-spacing: 0.5px; }
       .hint { font-size: 11px; }
-      #hud { padding: 0 8px; height: 44px; }
-      #hud .left { gap: 8px; }
-      #score { font-size: 14px; }
-      #lives { font-size: 13px; letter-spacing: 2px; }
-      #bombs, #best { font-size: 12px; }
-      #hud .gauges { width: 130px; gap: 4px; }
-      .gauge label { width: 26px; font-size: 9px; }
-      #fsBtn { margin-left: 8px; padding: 2px 7px; font-size: 13px; }
-      #stick { width: 108px; height: 108px; left: 14px; bottom: 16px; }
-      #stickNub { width: 46px; height: 46px; margin: -23px 0 0 -23px; }
-      .touch-btn { width: 64px; height: 64px; font-size: 24px; }
-      .touch-buttons { right: 14px; bottom: 18px; gap: 12px; }
     }
     #app canvas { display: block; }
     .hidden { display: none !important; }
@@ -162,10 +151,11 @@
     #hud .right { display: flex; align-items: center; }
     #score { font-size: 19px; font-weight: 700; letter-spacing: 1px; }
     #lives { color: var(--steel); font-size: 18px; letter-spacing: 4px; }
-    #bombs { font-size: 15px; font-weight: 700; color: var(--text); }
+    #bombs, #special { font-size: 15px; font-weight: 700; color: var(--text); white-space: nowrap; }
     #hud .gauges { display: flex; flex-direction: column; gap: 6px; width: 250px; }
     .gauge { display: flex; align-items: center; gap: 8px; }
     .gauge label {
+      line-height: 1;
       width: 36px; font-size: 10px; font-weight: 600;
       color: var(--text-dim); letter-spacing: 1px; text-align: right;
     }
@@ -405,6 +395,7 @@
       cursor: not-allowed;
     }
     .plane-card.locked .p-name::before { content: '🔒 '; font-size: 10px; }
+    .p-special { font-size: 11px; color: var(--steel); line-height: 1.35; margin-top: 3px; }
     .p-lock { font-size: 10px; color: var(--accent); margin-top: 3px; letter-spacing: 0.5px; }
     .plane-card:hover { border-color: var(--steel); }
     .plane-card.selected {
@@ -496,6 +487,26 @@
       letter-spacing: 1px;
       color: var(--good);
     }
+    /* Last, so that they win over the desktop rules above. */
+    @media (max-width: 760px) {
+      #hud { padding: 0 8px; height: 44px; }
+      #hud .left { gap: 8px; white-space: nowrap; }
+      #score { font-size: 14px; }
+      #lives { font-size: 13px; letter-spacing: 0; }
+      #hud #bombs, #hud #special, #hud #best { font-size: 12px; }
+      #hud .gauges { width: 130px; gap: 4px; }
+      .gauge label { width: 26px; font-size: 9px; }
+      #fsBtn { margin-left: 8px; padding: 2px 7px; font-size: 13px; }
+      #stick { width: 108px; height: 108px; left: 14px; bottom: 16px; }
+      #stickNub { width: 46px; height: 46px; margin: -23px 0 0 -23px; }
+      .touch-btn { width: 64px; height: 64px; font-size: 24px; }
+      .touch-buttons { right: 14px; bottom: 18px; gap: 12px; }
+    }
+    @media (max-width: 480px) {
+      #hud #best { display: none; }
+      #hud .gauges { width: 112px; }
+      #hud .gauge span { display: none; }
+    }
   </style>
 </head>
 <body>
@@ -505,6 +516,7 @@
         <span id="score">SCORE 0</span>
         <span id="lives">✈ ✈ ✈</span>
         <span id="bombs">💣 30</span>
+        <span id="special" class="hidden">🚀 3</span>
         <span id="best">HI 0</span>
       </div>
       <div class="right">
@@ -536,6 +548,7 @@
     <div id="touch" class="hidden">
       <div id="stick"><div id="stickNub"></div></div>
       <div class="touch-buttons">
+        <button id="specialBtn" class="touch-btn hidden" aria-label="Fire the special weapon">✨</button>
         <button id="zoomBtn" class="touch-btn" aria-label="Zoom in on the plane">🔍</button>
         <button id="bombBtn" class="touch-btn">💣</button>
         <button id="fireBtn" class="touch-btn">🔥</button>
@@ -556,6 +569,7 @@
           <span class="k">↑ ↓</span><span class="d">Climb / Dive</span>
           <span class="k">SPACE</span><span class="d">Machine guns</span>
           <span class="k">B</span><span class="d">Drop bomb</span>
+          <span class="k">X</span><span class="d">Special weapon</span>
           <span class="k">M</span><span class="d">Mute sound FX</span>
           <span class="k">N</span><span class="d">Mute music</span>
           <span class="k">F</span><span class="d">Fullscreen</span>
