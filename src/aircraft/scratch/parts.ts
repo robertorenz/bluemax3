@@ -60,7 +60,7 @@ export function cranked(front: Edge, back: Edge, gap = 0.45): { le: number; chor
 export const sharp = (...pts: [number, number][]): Pt[] => pts.map(([a, b]) => [a, b, 1]);
 
 /** Afterburning jet pipe: petals from radius r0 closing to r1, glowing inside. */
-export function nozzle(b: Builder, x: number, y: number, z: number, len: number, r0: number, r1: number): void {
+export function nozzle(b: Builder, x: number, y: number, z: number, len: number, r0: number, r1: number, plume = 2.3): void {
   b.rod(r0 * 1.02, 0.1, 'steel', 'z', x, y, z + 0.03);
   b.rod(r1, len, 0x5d5a57, 'z', x, y, z + len / 2, r0);
   for (let i = 0; i < 12; i++) {
@@ -69,7 +69,7 @@ export function nozzle(b: Builder, x: number, y: number, z: number, len: number,
   }
   b.rod(r1 * 0.9, 0.02, 'inside', 'z', x, y, z + len + 0.001);
   b.glow(x, y, z + len + 0.02, r1 * 0.72);
-  b.flame(x, y, z + len, 2.3, r1 * 0.62);
+  b.flame(x, y, z + len, plume, r1 * 0.62);
 }
 
 /** Air-to-air missile, nose at z, with cruciform fins. */

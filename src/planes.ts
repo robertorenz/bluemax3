@@ -165,6 +165,10 @@ export const PLANES: PlaneDef[] = [
     form: { airframe: 'f117', fuselage: 'slim', nose: 'spinner', nation: 'us', era: 'ww2', gear: 'retract', wings: [] },
     steer: 60, climb: 16, dive: 24, bombs: 50, gunMs: 105,
     body: 0x25282c, wing: 0x202327, detail: 0x3a424c, xp: 125000 },
+  { id: 'sr71', label: 'SR-71 Blackbird', year: 1966, desc: 'Mach 3 spyplane: the fastest climb and dive of all',
+    form: { airframe: 'sr71', fuselage: 'slim', nose: 'spinner', nation: 'us', era: 'ww2', gear: 'retract', wings: [] },
+    steer: 58, climb: 23, dive: 30, bombs: 30, gunMs: 85,
+    body: 0x404750, wing: 0x4a525b, detail: 0x343a42, xp: 150000 },
 ];
 
 export const PLANE_MAP: Record<string, PlaneDef> =
