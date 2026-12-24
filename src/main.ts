@@ -101,6 +101,9 @@ function renderPlaneThumbs(): void {
     setSkinCaching(false);
     const { group } = makePlane(def.form, def.body, def.wing, def.detail);
     setSkinCaching(true);
+    // The camera suits a fighter; bigger aircraft are shrunk to fit the card.
+    const size = new THREE.Box3().setFromObject(group).getSize(new THREE.Vector3());
+    group.scale.setScalar(Math.min(1, 11 / Math.max(size.x, size.z)));
     scene.add(group);
     renderer.render(scene, cam);
     ctx.clearRect(0, 0, W, H);

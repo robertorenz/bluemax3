@@ -51,7 +51,7 @@ const OBJECTIVE_POOL: { key: string; label: string; need: number; bonus: number 
   { key: 'castle', label: 'CASTLE', need: 1, bonus: 800 },
   { key: 'train', label: 'TRAIN CARS', need: 3, bonus: 600 },
 ];
-import { makeChunk, CHUNK_D, CHUNK_COUNT, type Biome } from './terrain';
+import { makeChunk, CHUNK_D, LATERAL_RANGE, CHUNK_COUNT, type Biome } from './terrain';
 import { makeSky, makeSmoke, paintSky, setHorizon, sunDirection } from './scenery/sky';
 import { SCROLL_WRAP, setNight, world } from './scenery/materials';
 import { clearPlants, thinPlants } from './scenery/flora';
@@ -113,7 +113,6 @@ const ZOOM_OUT = 0.7;
 const PLAYER_Z = -48;     // plane sits well ahead of the camera so bomb impacts land mid-screen
 const MAX_ALT = 38;
 const MIN_SAFE_ALT = 0.6; // below this off-runway = crash
-const LATERAL_RANGE = 26;
 const GRAVITY = 25;
 
 interface AirEnemy {
@@ -150,6 +149,7 @@ interface GroundObj {
   hp: number;
   fireAt: number;
   vx?: number;
+  homeX?: number; // tanks patrol around this
   vz?: number;
   river?: RiverParams;
   host?: GroundObj;
@@ -466,12 +466,12 @@ export class Game {
       this.chunks.push(chunk);
       this.scene.add(chunk);
     }
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < 24; i++) {
       const cloud = makeCloud();
       const yMin = (cloud.userData.yMin as number) ?? 44;
       const yMax = (cloud.userData.yMax as number) ?? 60;
       cloud.position.set(
-        (Math.random() - 0.5) * 760,
+        (Math.random() - 0.5) * 1140,
         yMin + Math.random() * (yMax - yMin),
         60 - Math.random() * 600,
       );
@@ -551,6 +551,7 @@ export class Game {
     this.hemi.intensity =
       THREE.MathUtils.lerp(0.95, 0.55, w) * THREE.MathUtils.lerp(0.32, 1, d) + this.lightningBoost * 1.3;
     this.sun.color.set(0xfff2dd).lerp(new THREE.Color(0xff9a5a), dusk * 0.7).lerp(new THREE.Color(0xb9cdf0), d < 0.05 ? 1 : 0);
+    this.sun.target.position.x = this.player.position.x; // shadows follow the player across country
     this.aimSun(cyc);
     const fog = this.scene.fog as THREE.Fog;
     paintSky(w, d, dusk, fog);
@@ -564,6 +565,7 @@ export class Game {
     // Rain streaks fade in past the overcast stage.
     const rainAmount = THREE.MathUtils.clamp((w - 0.6) / 0.4, 0, 1);
     this.rain.visible = rainAmount > 0.02;
+    this.rain.position.x = this.camera.position.x;
     (this.rain.material as THREE.PointsMaterial).opacity = 0.55 * rainAmount;
     if (this.rain.visible) {
       for (let i = 0; i < this.rainPos.length; i += 3) {
@@ -582,7 +584,7 @@ export class Game {
   /** One lightning strike: bolt in the distance, screen flash, delayed thunder. */
   strikeLightning(lifeMs = 170): void {
     const bolt = makeLightning();
-    bolt.position.set((Math.random() - 0.5) * 440, 0, -120 - Math.random() * 280);
+    bolt.position.set(this.camera.position.x + (Math.random() - 0.5) * 440, 0, -120 - Math.random() * 280);
     this.scene.add(bolt);
     setTimeout(() => this.drop(bolt), lifeMs);
     this.lightningBoost = 1;
@@ -757,6 +759,7 @@ export class Game {
     this.pickObjective(true);
     document.getElementById('objective')?.classList.remove('hidden');
     this.player.position.set(0, this.alt, PLAYER_Z);
+    this.camera.position.x = 0;
     this.player.visible = true;
     this.mode = 'flying';
     this.speedFactor = 1;
@@ -1121,14 +1124,18 @@ export class Game {
     }
     if (this.now > this.nextGroundAt) {
       this.nextGroundAt = this.now + 1700 + Math.random() * 1800;
-      const r = Math.random();
-      const kind: GroundKind =
-        r < 0.26 ? 'building' :
-        r < 0.46 ? 'aagun' :
-        r < 0.62 ? 'tank' :
-        r < 0.75 ? 'factory' :
-        r < 0.87 ? 'depot' : 'windmill';
-      this.spawnGroundObj(kind);
+      const roll = (): GroundKind => {
+        const r = Math.random();
+        return r < 0.26 ? 'building' :
+          r < 0.46 ? 'aagun' :
+          r < 0.62 ? 'tank' :
+          r < 0.75 ? 'factory' :
+          r < 0.87 ? 'depot' : 'windmill';
+      };
+      // One where the player is heading, and more off to the sides to go after.
+      this.spawnGroundObj(roll());
+      this.spawnGroundObj(roll(), true);
+      this.spawnGroundObj(roll(), true);
     }
     if (this.now > this.nextRunwayAt) {
       // If targets are blocking the lane right now, retry shortly instead.
@@ -1186,14 +1193,24 @@ export class Game {
     }
     if (this.now > this.nextHillsAt) {
       this.nextHillsAt = this.spawnHills()
-        ? this.now + 24000 + Math.random() * 18000
+        ? this.now + 9000 + Math.random() * 8000
         : this.now + 7000;
     }
     if (this.now > this.nextLakeAt) {
       this.nextLakeAt = this.spawnLake()
-        ? this.now + 20000 + Math.random() * 16000
+        ? this.now + 9000 + Math.random() * 8000
         : this.now + 6000;
     }
+  }
+
+  /** A random x within `spread` of the player, inside the country they can reach. */
+  private nearX(spread: number, limit = LATERAL_RANGE): number {
+    return THREE.MathUtils.clamp(this.player.position.x + (Math.random() - 0.5) * 2 * spread, -limit, limit);
+  }
+
+  /** A random x anywhere in that country. */
+  private anyX(): number {
+    return (Math.random() - 0.5) * 2 * LATERAL_RANGE;
   }
 
   private spawnEnemy(): void {
@@ -1220,10 +1237,10 @@ export class Game {
       6 + Math.random() * 30;
     if (fromBehind) {
       group.rotation.y = 0; // flying away from the camera, faster than you
-      group.position.set((Math.random() - 0.5) * 2 * LATERAL_RANGE, alt, 70);
+      group.position.set(this.nearX(26), alt, 70);
     } else {
       group.rotation.y = Math.PI; // heading toward the player
-      group.position.set((Math.random() - 0.5) * 2 * LATERAL_RANGE, alt, -480);
+      group.position.set(this.nearX(40), alt, -480);
     }
     this.scene.add(group);
 
@@ -1250,12 +1267,10 @@ export class Game {
     });
   }
 
-  private spawnGroundObj(kind: GroundKind): boolean {
-    const range = kind === 'runway' ? 20 : 34;
-    let x = (Math.random() - 0.5) * 2 * range;
-    for (let tries = 0; tries < 8 && this.blocksRunwayLane(kind, x); tries++) {
-      x = (Math.random() - 0.5) * 2 * range;
-    }
+  private spawnGroundObj(kind: GroundKind, anywhere = false): boolean {
+    const place = (): number => (anywhere ? this.anyX() : this.nearX(kind === 'runway' ? 30 : 40));
+    let x = place();
+    for (let tries = 0; tries < 8 && this.blocksRunwayLane(kind, x); tries++) x = place();
     if (this.blocksRunwayLane(kind, x)) return false;
 
     let group: THREE.Group;
@@ -1290,7 +1305,7 @@ export class Game {
     group.position.set(x, 0, -500);
     this.scene.add(group);
     this.groundObjs.push({
-      group, kind, barrel, vx, beam,
+      group, kind, barrel, vx, beam, homeX: x,
       sweepSeed: Math.random() * 10,
       hp: GROUND_STATS[kind].hp,
       fireAt: this.now + 1500,
@@ -1307,7 +1322,7 @@ export class Game {
 
   /** Village: a church surrounded by a loose cluster of cottages. */
   private spawnVillage(): boolean {
-    const cx = (Math.random() - 0.5) * 44;
+    const cx = this.nearX(60);
     if (this.blocksRunwayLane('building', cx, 10)) return false;
     const church = makeChurch();
     church.position.set(cx, 0, -520);
@@ -1317,7 +1332,7 @@ export class Game {
     const count = 6 + Math.floor(Math.random() * 5);
     for (let i = 0; i < count; i++) {
       const hx = cx + (Math.random() - 0.5) * 42;
-      if (Math.abs(hx) > 44 || this.blocksRunwayLane('building', hx)) continue;
+      if (this.blocksRunwayLane('building', hx)) continue;
       const house = Math.random() < 0.7 ? makeCottage() : makeBuilding();
       house.position.set(hx, 0, -498 - Math.random() * 85);
       this.scene.add(house);
@@ -1329,7 +1344,7 @@ export class Game {
 
   /** Rare landmark fortress — the biggest prize on the map. */
   private spawnCastle(): boolean {
-    const x = (Math.random() - 0.5) * 52;
+    const x = this.nearX(60);
     if (this.blocksRunwayLane('building', x, 10)) return false;
     const castle = makeCastle();
     castle.position.set(x, 0, -515);
@@ -1351,7 +1366,7 @@ export class Game {
       sideIn: Math.random() < 0.5 ? -1 : 1,
       sideOut: Math.random() < 0.5 ? -1 : 1,
     };
-    const baseX = (Math.random() - 0.5) * 26;
+    const baseX = this.nearX(40, 165);
     const group = makeRailway(params);
     const centerZ = -500 - RIVER_LEN / 2;
     group.position.set(baseX, 0, centerZ);
@@ -1382,7 +1397,7 @@ export class Game {
   /** Bomber formation: a heavy bomber with two fighter escorts. */
   private spawnFormation(): void {
     const alt = 18 + Math.random() * 10;
-    const cx = (Math.random() - 0.5) * 1.4 * LATERAL_RANGE;
+    const cx = this.nearX(20);
     const bomberModel = dressEnemy(makeEnemyBomber());
     bomberModel.group.rotation.y = Math.PI;
     bomberModel.group.position.set(cx, alt, -480);
@@ -1417,7 +1432,7 @@ export class Game {
     const model = dressEnemy(makePlane(ENEMY_FORMS.tri, 0x8c1f1f, 0x1f1f22, 0xeed8d4, 'enemy-ace'));
     model.group.rotation.y = Math.PI;
     const alt = 10 + Math.random() * 20;
-    model.group.position.set((Math.random() - 0.5) * 2 * LATERAL_RANGE, alt, -480);
+    model.group.position.set(this.nearX(26), alt, -480);
     this.scene.add(model.group);
     this.enemies.push({
       group: model.group, prop: model.prop, parts: model, kind: 'tri', mode: 'attack', alt,
@@ -1431,7 +1446,7 @@ export class Game {
   /** Enemy airfield compound: hangars, tower, parked planes, and a guard gun. */
   private spawnAirfield(): boolean {
     const side = Math.random() < 0.5 ? -1 : 1;
-    const bx = side * (28 + Math.random() * 12);
+    const bx = THREE.MathUtils.clamp(this.player.position.x + side * (28 + Math.random() * 12), -LATERAL_RANGE, LATERAL_RANGE);
     if (this.blocksRunwayLane('building', bx, 14)) return false;
     const push = (group: THREE.Group, kind: GroundKind, dx: number, dz: number, extra?: Partial<GroundObj>): void => {
       group.position.set(bx + dx, 0, -500 - dz);
@@ -1467,7 +1482,7 @@ export class Game {
     if (shore < -100) return; // the sea has not reached this stretch yet
     if (Math.random() < 0.6) {
       const ship = makeWarship();
-      ship.position.set(-(95 + Math.random() * 130), 0, -510);
+      ship.position.set(-(95 + Math.random() * 125), 0, -510);
       ship.rotation.y = (Math.random() - 0.5) * 0.6;
       this.scene.add(ship);
       this.groundObjs.push({ group: ship, kind: 'warship', hp: GROUND_STATS.warship.hp, fireAt: Infinity });
@@ -1482,7 +1497,7 @@ export class Game {
   /** X of the waterline at a world z; far off to the left when there is no sea. */
   private shoreAt(z: number): number {
     const chunk = this.chunks.find((c) => Math.abs(c.position.z - z) <= CHUNK_D / 2);
-    return chunk ? (chunk.userData.shore as (z: number) => number)(z - chunk.position.z) : -720;
+    return chunk ? (chunk.userData.shore as (z: number) => number)(z - chunk.position.z) : -920;
   }
 
   /** Clear trees and hedges from under a ground object. */
@@ -1508,7 +1523,7 @@ export class Game {
 
   /** A pond or small lake off in the fields. */
   private spawnLake(): boolean {
-    const x = (Math.random() - 0.5) * 130;
+    const x = this.anyX();
     if (this.blocksRunwayLane('lake', x, 8)) return false;
     const lake = makeLake();
     lake.position.set(x, 0, -510 - Math.random() * 30);
@@ -1519,7 +1534,7 @@ export class Game {
 
   /** Terrain ridges: mostly chains of smooth rolling hills, sometimes steep peaks. */
   private spawnHills(): boolean {
-    const cx = (Math.random() - 0.5) * 90;
+    const cx = this.anyX();
     let placed = 0;
     if (Math.random() < 0.7) {
       // Rolling country: 2-4 wide overlapping grassy domes.
@@ -1578,7 +1593,7 @@ export class Game {
       sideOut: 1,
       edgePush: 0, // canyon ends stay in line; you fly in over the tapered walls
     };
-    const baseX = (Math.random() - 0.5) * 20;
+    const baseX = this.nearX(10, 130);
     const group = makeCanyon(params, this.currentBiome);
     group.position.set(baseX, 0, -500 - RIVER_LEN / 2);
     this.scene.add(group);
@@ -1586,8 +1601,9 @@ export class Game {
     return true;
   }
 
-  /** True when placing here would collide with a runway or a lane's course. */
+  /** True when placing here would land in the sea or collide with a runway or a lane's course. */
   private blocksRunwayLane(kind: GroundKind, x: number, extra = 0): boolean {
+    if ([-450, -500, -550, -600].some((z) => x < this.shoreAt(z) + 22 + extra)) return true;
     for (const o of this.groundObjs) {
       if (isLane(o.kind) && o.river) {
         // Everything scrolls at the same speed, so a newly spawned object stays
@@ -1621,7 +1637,7 @@ export class Game {
       sideIn: Math.random() < 0.5 ? -1 : 1,
       sideOut: Math.random() < 0.5 ? -1 : 1,
     };
-    const baseX = (Math.random() - 0.5) * 30;
+    const baseX = this.nearX(40, 75);
     const group = makeRiver(params);
     const centerZ = -500 - RIVER_LEN / 2;
     group.position.set(baseX, 0, centerZ);
@@ -1629,12 +1645,12 @@ export class Game {
     const river: GroundObj = { group, kind: 'river', hp: 99, fireAt: Infinity, river: params };
     this.groundObjs.push(river);
 
-    // Bridges only where the river actually crosses the play corridor.
+    // Bridges only where the river is within the player's reach.
     const bridgeSpots: number[] = [];
-    for (let tries = 0; tries < 40 && bridgeSpots.length < 3; tries++) {
+    for (let tries = 0; tries < 40 && bridgeSpots.length < 5; tries++) {
       const rz = (Math.random() - 0.5) * (RIVER_LEN - 400);
-      if (Math.abs(baseX + riverXAt(params, rz)) > 36) continue;
-      if (bridgeSpots.some((s) => Math.abs(s - rz) < 240)) continue;
+      if (Math.abs(baseX + riverXAt(params, rz)) > LATERAL_RANGE) continue;
+      if (bridgeSpots.some((s) => Math.abs(s - rz) < 200)) continue;
       bridgeSpots.push(rz);
     }
     for (const rz of bridgeSpots) {
@@ -1671,7 +1687,7 @@ export class Game {
       sideIn: Math.random() < 0.5 ? -1 : 1,
       sideOut: Math.random() < 0.5 ? -1 : 1,
     };
-    const baseX = (Math.random() - 0.5) * 30;
+    const baseX = this.nearX(40, 115);
     const group = makeRoad(params);
     const centerZ = -500 - RIVER_LEN / 2;
     group.position.set(baseX, 0, centerZ);
@@ -1730,7 +1746,9 @@ export class Game {
         // blimps and bombers hold course.
         const track = blimp || bomber ? 0 : e.ace ? 14 : 9;
         const pursuing = track > 0 && e.mode === 'attack' && pos.z < PLAYER_Z - 70 ? 1 : 0;
-        pos.x += (THREE.MathUtils.clamp(p.x - pos.x, -1, 1) * track * pursuing +
+        // The further you slip away to one side, the harder they turn after you.
+        const aside = p.x - pos.x;
+        pos.x += (THREE.MathUtils.clamp(aside, -1, 1) * (track + Math.min(40, Math.max(0, Math.abs(aside) - 15) * 0.6)) * pursuing +
           Math.sin(e.wobble) * (blimp ? 0.6 : e.ace ? 6 : 3)) * dt;
         e.alt += THREE.MathUtils.clamp(p.y - e.alt, -1, 1) * 2.4 * pursuing * dt;
         pos.y = e.alt;
@@ -1805,7 +1823,9 @@ export class Game {
         if (blocked) o.vx = -o.vx;
         else pos.x = nextX;
         pos.y = onBridge ? 3.35 : 0; // ride the bridge deck
-        if (Math.abs(pos.x) > 42) o.vx = -o.vx;
+        // Stay on the home patch, and out of the sea.
+        const home = o.homeX ?? pos.x;
+        if ((pos.x - home) * o.vx > 0 && (Math.abs(pos.x - home) > 26 || pos.x < this.shoreAt(pos.z) + 14)) o.vx = -o.vx;
         o.group.rotation.y = o.vx > 0 ? -Math.PI / 2 : Math.PI / 2;
       }
 
@@ -1866,7 +1886,7 @@ export class Game {
 
         const tank = o.kind === 'tank';
         const zMin = tank ? -280 : -340;
-        if (this.now > o.fireAt && pos.z > zMin && pos.z < PLAYER_Z + 5) {
+        if (this.now > o.fireAt && pos.z > zMin && pos.z < PLAYER_Z + 5 && Math.abs(toPlayer.x) < 120) {
           // Searchlit guns shoot faster at night once they have you.
           const lit = !tank && this.dayness < 0.35 &&
             Math.hypot(pos.x - p.x, pos.z - p.z) < 240 ? 0.65 : 1;
@@ -1902,7 +1922,7 @@ export class Game {
       const pos = b.mesh.position;
       pos.addScaledVector(b.vel, dt);
 
-      let dead = this.now > b.dieAt || pos.z < -520 || pos.z > 130 || Math.abs(pos.x) > 250;
+      let dead = this.now > b.dieAt || pos.z < -520 || pos.z > 130 || Math.abs(pos.x) > LATERAL_RANGE + 250;
 
       if (!dead && b.hostile) {
         if (this.now > this.invulnUntil && pos.distanceTo(p) < 2.6) {
@@ -2090,7 +2110,7 @@ export class Game {
       cloud.position.z += this.scroll * 1.15 * dt;
       if (cloud.position.z > 60) {
         cloud.position.z = -620;
-        cloud.position.x = (Math.random() - 0.5) * 760;
+        cloud.position.x = (Math.random() - 0.5) * 1140;
       }
       // Drift in out of the haze and melt away before passing the camera.
       const mat = (cloud.children[0] as THREE.Sprite).material;
@@ -2108,7 +2128,7 @@ export class Game {
       if (f.group.position.z > 110) {
         const low = f.group.userData.low === true;
         f.group.position.set(
-          (Math.random() - 0.5) * 260,
+          this.nearX(130),
           low ? 4 + Math.random() * 6 : 8 + Math.random() * 14,
           -620 - Math.random() * 120,
         );
@@ -2195,14 +2215,14 @@ export class Game {
 
   private updateCamera(dt: number): void {
     const p = this.player.position;
-    const targetX = p.x * 0.45;
-    this.camera.position.x = THREE.MathUtils.damp(this.camera.position.x, targetX, 4, dt);
+    // Follow the player across country; the lag lets the plane swing out to the side in a turn.
+    this.camera.position.x = THREE.MathUtils.damp(this.camera.position.x, p.x, 2.6, dt);
     this.camera.position.y = 38 + p.y * 0.22;
     this.camera.position.z = 44;
     // Roll the horizon gently with the player's bank.
     this.cameraRoll = THREE.MathUtils.damp(this.cameraRoll, -this.player.rotation.z * 0.35, 4, dt);
     this.camera.up.set(Math.sin(this.cameraRoll), Math.cos(this.cameraRoll), 0);
-    this.camera.lookAt(p.x * 0.7, 2 + p.y * 0.35, -90);
+    this.camera.lookAt(THREE.MathUtils.lerp(this.camera.position.x, p.x, 0.45), 2 + p.y * 0.35, -90);
     this.applyZoom(dt);
   }
 

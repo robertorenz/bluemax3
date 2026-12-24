@@ -5,8 +5,10 @@ import { noise } from './scenery/textures';
 
 export const CHUNK_D = 240; // depth (z) of one terrain chunk
 export const CHUNK_COUNT = 4;
-const CHUNK_W = 1120;
-const COLS = 28;
+/** How far the player can roam either side of the middle; the land is level a little beyond this. */
+export const LATERAL_RANGE = 200;
+const CHUNK_W = 1520;
+const COLS = 38;
 const ROWS = 8;
 const PERIOD = 8; // noise cells per chunk depth
 
@@ -41,9 +43,9 @@ const CROPS: [number, number, number][] = [
 const GREENS = CROPS.slice(3, 9);
 const SAND = 0xd8c48f, WET = 0xa08a5c, CLIFF: Record<string, number> = { alpine: 0x7c838a, steppe: 0xa8653f };
 
-/** Height of the far hills for one biome. Level through the middle, where the action is. */
+/** Height of the far hills for one biome. Level across the width the player can roam. */
 function hills(b: Biome, x: number, z: number, win: number, seed: number): number {
-  const ramp = smooth(175, 460, Math.abs(x));
+  const ramp = smooth(LATERAL_RANGE + 25, LATERAL_RANGE + 310, Math.abs(x));
   if (!ramp) return 0;
   const side = x < 0 ? 31 : 77;
   let n = noise(Math.abs(x) * 0.012, 0.5, side) * (1 - win * 0.75) + win * 0.75 * noise(x * 0.011 + seed, z * 0.012 + seed, side);
@@ -68,7 +70,7 @@ export function makeChunk(biome: Biome = 'farmland', prev: Biome = biome): THREE
   const near = (z: number): number => (CHUNK_D / 2 - z) / CHUNK_D; // 0 at the near edge, 1 at the far one
   const window_ = (z: number): number => Math.cos((z / CHUNK_D) * Math.PI) ** 2; // 0 at both edges
 
-  const edge = (b: Biome): number => (b === 'coast' ? -62 : -720);
+  const edge = (b: Biome): number => (b === 'coast' ? -62 : -920);
   const shore = (z: number): number =>
     mix(edge(prev), edge(biome), smooth(0, 1, near(z))) + Math.sin((z / CHUNK_D) * Math.PI * 2) * 13 + Math.sin((z / CHUNK_D) * Math.PI * 6) * 5;
   const wet = biome === 'coast' || prev === 'coast';
@@ -135,7 +137,7 @@ export function makeChunk(biome: Biome = 'farmland', prev: Biome = biome): THREE
     for (let i = 0; i < n; i++) {
       const t = (i + 0.5) / n, x = a[0] + dx * t, z = a[1] + dz * t;
       plants.put('hedge', x, z, height(x, z) - 0.05, 0.85 + R() * 0.3, Math.atan2(dx, dz), len / n / 8);
-      if (R() < 0.17 && Math.abs(x) > 46) plants.put(pick<Plant>(['oakA', 'oakB', 'oakC', 'poplar']), x, z, height(x, z), 0.7 + R() * 0.5);
+      if (R() < 0.17) plants.put(pick<Plant>(['oakA', 'oakB', 'oakC', 'poplar']), x, z, height(x, z), 0.7 + R() * 0.5);
     }
   };
 
@@ -145,11 +147,11 @@ export function makeChunk(biome: Biome = 'farmland', prev: Biome = biome): THREE
       const mx = (A[0] + B[0] + C[0] + D[0]) / 4, mz = (A[1] + B[1] + C[1] + D[1]) / 4;
       const b = biomeAt(mx, mz);
       const inland = wet ? mx - shore(mz) : 999;
-      const farmed = (b === 'farmland' || b === 'coast') && inland > 44 && Math.abs(mx) < 420;
-      // Mostly green down the middle: tan and brown planes vanish against wheat and ploughland.
-      const crop = farmed ? pick(Math.abs(mx) < 80 && R() < 0.82 ? GREENS : CROPS) : null;
+      const farmed = (b === 'farmland' || b === 'coast') && inland > 44 && Math.abs(mx) < 620;
+      // Mostly green wherever the player can fly: tan and brown planes vanish against wheat and ploughland.
+      const crop = farmed ? pick(Math.abs(mx) < LATERAL_RANGE + 50 && R() < 0.8 ? GREENS : CROPS) : null;
       const k = b === 'alpine' ? 2 : b === 'meadow' ? 1 : 0;
-      const n = Math.abs(mx) > 150 || inland < 60 ? 5 : 2;
+      const n = Math.abs(mx) > LATERAL_RANGE || inland < 60 ? 5 : 2;
       const first = pos.length / 3;
       const along = R() < 0.5, turn = (along ? Math.atan2(D[0] - A[0], D[1] - A[1]) : Math.atan2(B[0] - A[0], B[1] - A[1])) + Math.PI / 2;
       const f = crop && crop[1] ? (Math.PI * 2) / crop[1] : 0;
@@ -175,7 +177,7 @@ export function makeChunk(biome: Biome = 'farmland', prev: Biome = biome): THREE
         }
       }
       if (farmed) {
-        const hedged = Math.abs(mx) < 50 ? 0.14 : 0.38; // fewer behind the action
+        const hedged = Math.abs(mx) < LATERAL_RANGE ? 0.2 : 0.38; // fewer behind the action
         if (R() < hedged) hedge(A, B);
         if (R() < hedged) hedge(A, D);
         if (crop && crop[0] === 0xd2b765) { // bales left on the stubble
@@ -205,7 +207,7 @@ export function makeChunk(biome: Biome = 'farmland', prev: Biome = biome): THREE
 /** Sea from the shoreline out to the west edge. */
 function sea(shore: (z: number) => number): THREE.Mesh {
   const pos: number[] = [], nor: number[] = [], shoreness: number[] = [], idx: number[] = [];
-  const out = [0, 5, 14, 40, 900], near = [1, 0.8, 0.5, 0, 0];
+  const out = [0, 5, 14, 40, 1100], near = [1, 0.8, 0.5, 0, 0];
   const n = 24, w = out.length;
   for (let j = 0; j <= n; j++) {
     const z = CHUNK_D * (j / n - 0.5);
@@ -229,31 +231,31 @@ function sea(shore: (z: number) => number): THREE.Mesh {
   return m;
 }
 
-const TREES: Record<Biome, { kinds: Plant[]; count: number; clump: number; min: number }> = {
-  farmland: { kinds: ['oakA', 'oakB', 'oakC', 'oakA', 'poplar', 'birch', 'bush'], count: 420, clump: 0.62, min: 46 },
-  forest: { kinds: ['pineA', 'pineB', 'pineA', 'oakA', 'oakB', 'pineB', 'birch', 'bush', 'snag'], count: 2100, clump: 0.3, min: 31 },
-  meadow: { kinds: ['oakA', 'oakC', 'birch', 'birch', 'bush', 'bush'], count: 260, clump: 0.66, min: 44 },
-  steppe: { kinds: ['saguaro', 'scrub', 'scrub', 'barrel', 'scrub', 'rock', 'saguaro'], count: 460, clump: 0.3, min: 26 },
-  alpine: { kinds: ['snowPineA', 'snowPineB', 'snowPineA', 'snowPineB', 'rock'], count: 620, clump: 0.52, min: 40 },
-  coast: { kinds: ['oakA', 'oakC', 'poplar', 'bush', 'bush', 'pineB'], count: 340, clump: 0.6, min: 46 },
+const TREES: Record<Biome, { kinds: Plant[]; count: number; clump: number }> = {
+  farmland: { kinds: ['oakA', 'oakB', 'oakC', 'oakA', 'poplar', 'birch', 'bush'], count: 420, clump: 0.62 },
+  forest: { kinds: ['pineA', 'pineB', 'pineA', 'oakA', 'oakB', 'pineB', 'birch', 'bush', 'snag'], count: 2100, clump: 0.3 },
+  meadow: { kinds: ['oakA', 'oakC', 'birch', 'birch', 'bush', 'bush'], count: 260, clump: 0.66 },
+  steppe: { kinds: ['saguaro', 'scrub', 'scrub', 'barrel', 'scrub', 'rock', 'saguaro'], count: 460, clump: 0.3 },
+  alpine: { kinds: ['snowPineA', 'snowPineB', 'snowPineA', 'snowPineB', 'rock'], count: 620, clump: 0.52 },
+  coast: { kinds: ['oakA', 'oakC', 'poplar', 'bush', 'bush', 'pineB'], count: 340, clump: 0.6 },
 };
 
-/** Woods, scrub and livestock. Trees gather into woods and stay clear of the middle, where the targets are. */
+/** Woods, scrub and livestock. Trees gather into woods, thinner with wide glades where the player flies and the targets are. */
 function sow(
   plants: Planter, biomeAt: (x: number, z: number) => Biome,
   height: (x: number, z: number) => number, dry: (x: number, z: number) => boolean,
 ): void {
   const seed = Math.floor(R() * 5000);
   const spot = (): [number, number] => {
-    // Denser toward the middle, where the camera looks.
-    const u = R(), x = (R() < 0.5 ? -1 : 1) * (24 + 520 * Math.pow(u, 1.5));
+    const x = (R() < 0.5 ? -1 : 1) * 720 * Math.pow(R(), 1.25);
     return [x, (R() - 0.5) * CHUNK_D];
   };
-  for (let i = 0; i < 2600 * DENSITY; i++) {
+  for (let i = 0; i < 3700 * DENSITY; i++) {
     const [x, z] = spot();
     const t = TREES[biomeAt(x, z)];
-    if (i >= t.count * DENSITY * 2.2 || Math.abs(x) < t.min || !dry(x, z)) continue;
-    if (noise(x * 0.021 + seed, z * 0.021, 9) < t.clump) continue;
+    if (i >= t.count * DENSITY * 2.4 || !dry(x, z)) continue;
+    const open = 1 - smooth(LATERAL_RANGE - 20, LATERAL_RANGE + 60, Math.abs(x));
+    if (noise(x * 0.021 + seed, z * 0.021, 9) < mix(t.clump, Math.max(t.clump, 0.56), open)) continue;
     const h = height(x, z), slope = Math.abs(height(x + 3, z) - height(x - 3, z)) / 6;
     if (slope > 0.75) continue;
     plants.put(pick(t.kinds), x, z, h - 0.1, 0.75 + R() * 0.55);
@@ -268,7 +270,7 @@ function sow(
   const herds = { meadow: 4, farmland: 3, coast: 1, steppe: 2, forest: 0, alpine: 0 }[biomeAt(0, 0)];
   for (let h = 0; h < herds; h++) {
     const animal: Plant = R() < 0.45 ? 'sheep' : 'cow';
-    const hx = (R() < 0.5 ? -1 : 1) * (26 + R() * 130), hz = (R() - 0.5) * (CHUNK_D - 40);
+    const hx = (R() < 0.5 ? -1 : 1) * R() * LATERAL_RANGE, hz = (R() - 0.5) * (CHUNK_D - 40);
     if (!dry(hx - 10, hz)) continue;
     for (let i = 5 + Math.floor(R() * 7); i > 0; i--) plants.put(animal, hx + (R() - 0.5) * 22, hz + (R() - 0.5) * 18, 0, 0.95 + R() * 0.3);
   }

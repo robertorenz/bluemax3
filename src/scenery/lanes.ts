@@ -9,7 +9,7 @@ export const CANYON_WIDTH = 30;
 export const CANYON_WALL_H = 16;
 export const RIVER_LEN = 2000;
 export const RIVER_WIDTH = 14;
-const EDGE_PUSH = 340;  // how far off-corridor the ends swing
+const EDGE_PUSH = 460;  // how far off-corridor the ends swing
 const EDGE_RAMP = 280;  // over how many units the swing happens
 const R = Math.random;
 
