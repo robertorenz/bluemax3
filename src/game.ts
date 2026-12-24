@@ -277,6 +277,8 @@ interface Flash {
   maxLife: number;
   maxScale: number;
   opacity0: number;
+  /** Stays bright until near its end. */
+  late?: boolean;
 }
 
 export interface Hud {
@@ -2317,7 +2319,7 @@ export class Game {
       b.mesh.rotation.x = Math.PI / 2 - Math.min(Math.PI / 2, -b.vy * 0.06); // noses over as it falls
 
       if (pos.y <= 0.4) {
-        if (b.light) this.blast(pos, 9, 1, 12);
+        if (b.light) this.blast(pos, 10, 2, 12);
         else this.detonate(pos, b.giant);
         this.drop(b.mesh);
         this.bombs.splice(i, 1);
@@ -2390,11 +2392,19 @@ export class Game {
       },
       bomb: (dx) => this.dropBomb(false, true, dx),
       tracer: (from, vel) => this.spawnBullet(from, vel, false),
-      shockwave: (at, reach) => {
+      hush: (at, reach) => {
+        for (let i = this.bullets.length - 1; i >= 0; i--) {
+          const b = this.bullets[i];
+          if (!b.hostile || b.mesh.position.distanceTo(at) > reach) continue;
+          this.drop(b.mesh);
+          this.bullets.splice(i, 1);
+        }
+      },
+      shockwave: (at, reach, seconds) => {
         for (const [geo, opacity0] of [[new THREE.SphereGeometry(1, 28, 18), 0.22], [new THREE.TorusGeometry(1, 0.035, 6, 48).rotateX(Math.PI / 2), 0.8]] as const) {
-          const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xeaf4fb, transparent: true, opacity: opacity0, depthWrite: false, side: THREE.DoubleSide }));
+          const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xeaf4fb, transparent: true, opacity: opacity0, depthWrite: false, side: THREE.DoubleSide, fog: false }));
           mesh.position.copy(at);
-          this.flashes.push({ mesh, life: 0.6, maxLife: 0.6, maxScale: reach, opacity0 });
+          this.flashes.push({ mesh, life: seconds, maxLife: seconds, maxScale: reach, opacity0, late: true });
           this.scene.add(mesh);
         }
       },
@@ -2616,7 +2626,7 @@ export class Game {
       }
       const t = 1 - f.life / f.maxLife;
       f.mesh.scale.setScalar(1 + t * (f.maxScale - 1));
-      (f.mesh.material as THREE.MeshBasicMaterial).opacity = f.opacity0 * (1 - t);
+      (f.mesh.material as THREE.MeshBasicMaterial).opacity = f.opacity0 * (1 - (f.late ? t ** 3 : t));
     }
   }
 

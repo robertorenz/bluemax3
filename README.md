@@ -46,9 +46,9 @@ shots that recharge in flight and refill whenever you land; the 🚀 counter sho
 | Rockets fired straight ahead at aircraft | Camel, SPAD, I-16, Me 262 (24 at once), F-86 |
 | Rockets aimed at the ground ahead | P-38, Corsair, P-47, Mosquito, Harrier |
 | Guided bombs that steer to their targets | F-117A (two), B-2 (eight) |
-| Carpet bombing: 30 extra bombs | B-52 |
+| Carpet bombing: 44 extra bombs | B-52 |
 | Heavy shells that burst near their target | MiG-15 |
-| Sonic boom that downs what is close by | SR-71 |
+| Sonic boom: a shock wave that downs every aircraft in sight, with their bullets | SR-71 |
 | Gunners who fire by themselves, no key needed | Bristol, Stuka, He 111, Avenger, B-17 |
 
 `src/specials.ts` lists what each aircraft carries; `src/ordnance.ts` fires, steers and bursts it.

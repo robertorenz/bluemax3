@@ -22,7 +22,9 @@ export interface Range<E extends Foe, G extends Mark> {
   trail(at: THREE.Vector3, size: number): void;
   bomb(dx: number): void;
   tracer(from: THREE.Vector3, vel: THREE.Vector3): void;
-  shockwave(at: THREE.Vector3, reach: number): void;
+  shockwave(at: THREE.Vector3, reach: number, seconds: number): void;
+  /** Sweep away hostile rounds within `reach` metres. */
+  hush(at: THREE.Vector3, reach: number): void;
   sound(kind: 'rocket' | 'gun' | 'boom'): void;
   say(text: string): void;
   drop(o: THREE.Object3D): void;
@@ -46,6 +48,8 @@ interface Shot<E, G> {
 
 const FALL = 1.7; // seconds a guided bomb takes to arrive
 const BLAST = { rocket: 8, guided: 15 };
+/** The sonic boom reaches as far as enemies can be seen, and hurts what stands on the ground nearby. */
+const BOOM = { reach: 340, speed: 420, ground: 60, damage: 10 };
 const flat = (color: number) => new THREE.MeshLambertMaterial({ color });
 
 /** Where something at `at`, carried towards the camera at `drift`, will be when a shot from `from` can reach it. */
@@ -82,6 +86,8 @@ export class Ordnance<E extends Foe, G extends Mark> {
   private queue: { at: number; fire: () => void }[] = [];
   private held = false;
   private nextBurstAt = 0;
+  /** A sonic boom on its way out. */
+  private wave: { at: THREE.Vector3; r: number; struck: Set<E> } | null = null;
 
   constructor(private world: Range<E, G>) {}
 
@@ -89,6 +95,7 @@ export class Ordnance<E extends Foe, G extends Mark> {
     for (const s of this.shots) this.world.drop(s.mesh);
     this.shots = [];
     this.queue = [];
+    this.wave = null;
     this.special = special;
     this.rearm();
   }
@@ -101,7 +108,7 @@ export class Ordnance<E extends Foe, G extends Mark> {
     const s = this.special;
     if (s && s.kind !== 'gunners') this.ready = Math.min(s.charges, this.ready + dt / s.reload);
     if (s && flying) {
-      if (s.kind === 'gunners') this.defend(s.every, s.all);
+      if (s.kind === 'gunners') this.defend(s.every, s.range, s.all);
       else if (trigger && !this.held) {
         if (this.ready < 1) this.world.say(`${s.name.toUpperCase()}: RELOADING`);
         else if (this.launch(s)) this.ready -= 1;
@@ -113,6 +120,7 @@ export class Ordnance<E extends Foe, G extends Mark> {
     if (!flying) this.queue = [];
     while (this.queue.length && this.queue[0].at <= now) this.queue.shift()!.fire();
     this.fly(dt);
+    this.spread(dt);
   }
 
   /** Let go one salvo. False if there is nothing to aim it at. */
@@ -173,13 +181,13 @@ export class Ordnance<E extends Foe, G extends Mark> {
         return true;
       }
       case 'carpet':
-        ripple(s.salvo, 80, () => w.bomb((Math.random() - 0.5) * 34));
+        ripple(s.salvo, 80, () => w.bomb((Math.random() - 0.5) * 38));
         return true;
       case 'boom': {
         const at = w.plane().clone();
-        w.shockwave(at, 75);
-        for (const e of [...w.enemies()]) if (e.group.position.distanceTo(at) < 75) w.hit(e, 3, e.group.position.clone());
-        w.blast(at.clone().setY(0), 34, 1);
+        w.shockwave(at, BOOM.reach, BOOM.reach / BOOM.speed);
+        this.wave = { at, r: 0, struck: new Set() };
+        w.blast(at.clone().setY(0), BOOM.ground, 1);
         w.sound('boom');
         return true;
       }
@@ -212,13 +220,13 @@ export class Ordnance<E extends Foe, G extends Mark> {
   }
 
   /** Gunners pick the nearest enemy they can bear on and lead it. */
-  private defend(every: number, all = false): void {
+  private defend(every: number, range: number, all = false): void {
     const w = this.world, now = w.now(), p = w.plane();
     if (now < this.nextBurstAt) return;
-    let best: E | null = null, least = 85;
+    let best: E | null = null, least = range;
     for (const e of w.enemies()) {
       const d = e.group.position.distanceTo(p);
-      if (d < least && (all || (e.group.position.z - p.z) / d > -0.75)) [best, least] = [e, d];
+      if (d < least && (all || (e.group.position.z - p.z) / d > -0.93)) [best, least] = [e, d];
     }
     if (!best) return;
     this.nextBurstAt = now + every * (0.8 + Math.random() * 0.4);
@@ -228,6 +236,20 @@ export class Ordnance<E extends Foe, G extends Mark> {
     to.y += (Math.random() - 0.5) * 3;
     w.tracer(from, to.sub(from).normalize().multiplyScalar(speed));
     w.sound('gun');
+  }
+
+  /** The boom strikes each aircraft as its front passes. */
+  private spread(dt: number): void {
+    const wave = this.wave, w = this.world;
+    if (!wave) return;
+    wave.r += BOOM.speed * dt;
+    w.hush(wave.at, wave.r);
+    for (const e of [...w.enemies()]) {
+      if (wave.struck.has(e) || e.group.position.distanceTo(wave.at) > wave.r) continue;
+      wave.struck.add(e);
+      w.hit(e, BOOM.damage, e.group.position.clone());
+    }
+    if (wave.r >= BOOM.reach) this.wave = null;
   }
 
   private fly(dt: number): void {

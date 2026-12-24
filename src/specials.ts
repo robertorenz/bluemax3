@@ -2,7 +2,7 @@ import type { PlaneType } from './planes';
 
 /** What an aircraft carries besides its guns and bombs. The X key fires it, except for gunners, who need no telling. */
 export type Special = { name: string; /** Shown on the hangar card. */ blurb: string } & (
-  | { kind: 'gunners'; /** Milliseconds between bursts. */ every: number; /** They can also fire dead ahead. */ all?: boolean }
+  | { kind: 'gunners'; /** Milliseconds between bursts. */ every: number; /** They can also fire dead ahead. */ all?: boolean; /** Metres they open fire at. */ range: number }
   | ({ /** Shots ready at once, and the seconds each takes to come back. */ charges: number; reload: number } & (
     | { kind: 'missiles'; /** Fired together, each at its own target. */ salvo: number }
     | { kind: 'rockets'; at: 'air' | 'ground'; salvo: number; speed?: number }
@@ -22,17 +22,17 @@ const airRockets = (name: string, salvo: number, charges = 2, reload = 11, speed
 const groundRockets = (name: string, salvo: number): Special => ({
   kind: 'rockets', at: 'ground', name, salvo, charges: 2, reload: 12, blurb: `${name}: ${salvo} into the ground ahead`,
 });
-const gunners = (name: string, every: number, all = false): Special => ({ kind: 'gunners', name, every, all, blurb: `${name}: fires at fighters by itself` });
+const gunners = (name: string, every: number, all = false): Special => ({ kind: 'gunners', name, every, all, range: all ? 85 : 140, blurb: `${name}: fires at fighters by itself` });
 const guided = (name: string, salvo: number): Special => ({ kind: 'guided', name, salvo, charges: 2, reload: 13, blurb: `${name}: ${salvo} that steer to their targets` });
 
 export const SPECIALS: Partial<Record<PlaneType, Special>> = {
   camel: airRockets('Le Prieur rockets', 4, 2, 12, 120),
   spad: airRockets('Le Prieur rockets', 6, 2, 12, 120),
-  bristol: gunners('Rear gunner', 620),
+  bristol: gunners('Rear gunner', 400),
   i16: airRockets('RS-82 rockets', 6),
-  stuka: gunners('Rear gunner', 560),
-  he111: gunners('Gunners', 430),
-  tbf: gunners('Turret gunner', 460),
+  stuka: gunners('Rear gunner', 380),
+  he111: gunners('Gunners', 320),
+  tbf: gunners('Turret gunner', 340),
   b17: gunners('Gunners all round', 300, true),
   p38: groundRockets('Rocket racks', 6),
   corsair: groundRockets('Holy Moses rockets', 8),
@@ -52,6 +52,6 @@ export const SPECIALS: Partial<Record<PlaneType, Special>> = {
   harrier: groundRockets('Hydra rockets', 14),
   f117: guided('Laser-guided bombs', 2),
   b2: guided('Satellite-guided bombs', 8),
-  b52: { kind: 'carpet', name: 'Carpet bombing', salvo: 30, charges: 1, reload: 24, blurb: 'Carpet bombing: 30 extra bombs in one long run' },
-  sr71: { kind: 'boom', name: 'Sonic boom', charges: 1, reload: 14, blurb: 'Sonic boom: knocks down everything close by' },
+  b52: { kind: 'carpet', name: 'Carpet bombing', salvo: 44, charges: 1, reload: 20, blurb: 'Carpet bombing: 44 extra bombs in one long run' },
+  sr71: { kind: 'boom', name: 'Sonic boom', charges: 1, reload: 14, blurb: 'Sonic boom: a shock wave that downs every aircraft in sight' },
 };
