@@ -61,10 +61,14 @@ appear automatically — drag the stick to steer and climb/dive.
 - **Damage states** — a direct bomb hit flattens a target; a near miss leaves it
   charred, smoking, and out of action. Wreckage stays on the map instead of vanishing.
 - **Living landscape** — the world drifts between biome regions as you fly:
-  organic-patchwork farmland (with strip-farmed bands and plowed brown furrows),
-  dense forest country, flower-speckled meadows, dry steppe, and snowy alpine.
-  Rolling hills, steep peaks, canyons, ponds, villages, windmills, and castles
-  punctuate the terrain.
+  hedged farmland with crop rows and hay bales, dense forest, flower meadows, cactus
+  steppe with stepped mesas, snowy alpine valleys, and a sandy coast. Regions blend into
+  each other, hills rise on both sides, and lakes, canyons, villages, windmills, and
+  castles punctuate the terrain.
+- **Sky and light** — distant mountains, painted clouds and drifting cloud shadows; the
+  sun sets ahead of you, then the moon, stars and lit windows come out.
+- **Jet engines** — every jet has its own turbine whine and roar, with afterburner
+  crackle at high power on the types that had one.
 - **Rivers & roads** — long meandering rivers and country roads arrive from the
   distance, wander across the corridor and off to the sides (and back). Rivers
   carry bombable bridges and barges; roads carry truck convoys driving both
@@ -267,11 +271,19 @@ npm run build    # type-check + production build to dist/
 Pushes to `master` auto-deploy to GitHub Pages via the workflow in
 `.github/workflows/deploy.yml` (build → upload `dist/` → deploy).
 
+## Scenery
+
+Everything is generated in code, with no image or model files. `src/terrain.ts` builds the
+land in chunks; `src/scenery/` holds the rest: `sky.ts`, `flora.ts` (plants and animals),
+`lanes.ts` (rivers, roads, railways, hills), `buildings.ts`, `vehicles.ts`, and the shared
+`materials.ts`, `textures.ts` and `kit.ts`. If frames stay slow for a few seconds the game
+lowers the drawing resolution, then thins out the trees.
+
 ## Stack
 
-- [Three.js](https://threejs.org/) — WebGL renderer (low-poly meshes, directional
-  shadows, fog, vertex-colored terrain chunks)
-- WebAudio — fully procedural sound (engine drone, guns, bomb whistle, explosions,
+- [Three.js](https://threejs.org/) — WebGL renderer (instanced plants, merged
+  building meshes, shader-drawn ground and water, directional shadows, fog)
+- WebAudio — fully procedural sound (propeller and jet engines, guns, bomb whistle, explosions,
   rain, thunder) **and a generative adventure theme**: an 8-bar heroic loop with
   bass, chord pads, soaring lead, and percussion, all sequenced from oscillators;
   no audio files anywhere

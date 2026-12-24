@@ -14,7 +14,7 @@ import {
   riverXAt, RIVER_LEN,
   type AAGunModel, type RiverParams, type PlaneShape,
 } from './models';
-import { PLANE_MAP, DEFAULT_PLANE, type PlaneType } from './planes';
+import { PLANE_MAP, DEFAULT_PLANE, JET_VOICES, type PlaneType } from './planes';
 
 export type { PlaneType };
 
@@ -52,6 +52,10 @@ const OBJECTIVE_POOL: { key: string; label: string; need: number; bonus: number 
   { key: 'train', label: 'TRAIN CARS', need: 3, bonus: 600 },
 ];
 import { makeChunk, CHUNK_D, CHUNK_COUNT, type Biome } from './terrain';
+import { makeSky, makeSmoke, paintSky, setHorizon, sunDirection } from './scenery/sky';
+import { SCROLL_WRAP, setNight, world } from './scenery/materials';
+import { clearPlants, thinPlants } from './scenery/flora';
+import { char, disposeGroup } from './scenery/kit';
 
 const BIOMES: { biome: Biome; weight: number }[] = [
   { biome: 'farmland', weight: 0.32 },
@@ -61,17 +65,6 @@ const BIOMES: { biome: Biome; weight: number }[] = [
   { biome: 'alpine', weight: 0.1 },
   { biome: 'coast', weight: 0.14 },
 ];
-
-function disposeGroup(group: THREE.Group): void {
-  group.traverse((obj) => {
-    if (obj instanceof THREE.Mesh) {
-      obj.geometry.dispose();
-      const mat = obj.material as THREE.Material | THREE.Material[];
-      if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
-      else mat.dispose();
-    }
-  });
-}
 
 const HINGE_X = new THREE.Vector3(1, 0, 0);
 const HINGE_Y = new THREE.Vector3(0, 1, 0);
@@ -170,6 +163,7 @@ interface GroundObj {
   sweepSeed?: number;
   damaged?: boolean;
   dead?: boolean;
+  cleared?: boolean;
   nextSmokeAt?: number;
 }
 
@@ -190,6 +184,13 @@ const STRUCT_HIT: Partial<Record<GroundKind, { r: number; h: number }>> = {
   parked:   { r: 3, h: 3 },
   lighthouse: { r: 2.2, h: 13 },
   warship:  { r: 4.5, h: 5.5 },
+};
+
+/** Ground each kind needs clear of trees and hedges: half-width and half-depth. */
+const CLEARING: Partial<Record<GroundKind, [number, number]>> = {
+  building: [8, 8], factory: [15, 10], aagun: [6, 6], depot: [10, 8], castle: [18, 18], windmill: [6, 6],
+  hangar: [9, 11], tower: [6, 6], parked: [10, 10], lighthouse: [8, 6], runway: [17, 46],
+  river: [11, 0], road: [9, 0], rail: [7, 0], canyon: [74, 0],
 };
 
 const GROUND_STATS: Record<GroundKind, { hp: number; score: number; radius: number }> = {
@@ -232,7 +233,7 @@ interface Bomb {
 }
 
 interface Particle {
-  mesh: THREE.Mesh;
+  mesh: THREE.Mesh | THREE.Sprite;
   vel: THREE.Vector3;
   grav: number;
   life: number;
@@ -283,14 +284,16 @@ export class Game {
   private muzzleUntil = 0;
   private chunks: THREE.Group[] = [];
   private clouds: THREE.Group[] = [];
-  private cloudMats: THREE.MeshLambertMaterial[] = [];
+  private cloudMats: THREE.SpriteMaterial[] = [];
+  private ridge = 1;
+  /** Smoothed frame time in seconds, how long it has been poor, and how many savings are on. */
+  private pace = { dt: 1 / 60, slow: 0, saving: 0 };
+  private seaView = 0;
   private flocks: { group: THREE.Group; wingsL: THREE.Group[]; wingsR: THREE.Group[]; phase: number; vz: number }[] = [];
 
   // Weather: 0 = clear skies, 1 = full storm.
   private sun!: THREE.DirectionalLight;
   private hemi!: THREE.HemisphereLight;
-  private skyCtx!: CanvasRenderingContext2D;
-  private skyTex!: THREE.CanvasTexture;
   private rain!: THREE.Points;
   private rainPos!: Float32Array;
   private currentBiome: Biome = 'farmland';
@@ -298,7 +301,6 @@ export class Game {
   private weather = 0;
   private weatherTarget = 0;
   private nextWeatherAt = 0;
-  private lastSkyW = -1;
   private lightningBoost = 0;
   private nextStrikeAt = 0;
 
@@ -340,8 +342,6 @@ export class Game {
   // Day/night cycle (0..1 dayness), photo mode, objectives, achievements.
   private dayPhase = 0;
   private dayness = 1;
-  private lastSkyD = -1;
-  private lastDusk = -1;
   private photo = false;
   /** Seconds into the close-up, or -1 when the camera is in its normal place. */
   private zoomT = -1;
@@ -390,34 +390,9 @@ export class Game {
   // ------------------------------------------------------------- setup
 
   private buildSky(): void {
-    const c = document.createElement('canvas');
-    c.width = 2;
-    c.height = 512;
-    this.skyCtx = c.getContext('2d')!;
-    this.skyTex = new THREE.CanvasTexture(c);
-    this.scene.background = this.skyTex;
-    this.scene.fog = new THREE.Fog(P.fog, 260, 640);
-    this.paintSky(0);
-  }
-
-  /** Repaint the sky blended by storm (w), daylight (d), and dusk warmth. */
-  private paintSky(w: number, d = 1, dusk = 0): void {
-    const night = new THREE.Color('#101a26');
-    const mix = (day: string, storm: string): THREE.Color =>
-      new THREE.Color(day).lerp(new THREE.Color(storm), w).lerp(night, 1 - d);
-    const top = mix(P.skyTop, '#38434f');
-    const mid = mix(P.skyMid, '#5a6570').lerp(new THREE.Color('#b06a4a'), dusk * 0.3);
-    const hor = mix(P.horizon, '#727d87').lerp(new THREE.Color('#e8935a'), dusk * 0.6);
-    const grad = this.skyCtx.createLinearGradient(0, 0, 0, 512);
-    grad.addColorStop(0, '#' + top.getHexString());
-    grad.addColorStop(0.55, '#' + mid.getHexString());
-    grad.addColorStop(1, '#' + hor.getHexString());
-    this.skyCtx.fillStyle = grad;
-    this.skyCtx.fillRect(0, 0, 2, 512);
-    this.skyTex.needsUpdate = true;
-    this.lastSkyW = w;
-    this.lastSkyD = d;
-    this.lastDusk = dusk;
+    this.scene.add(makeSky());
+    this.scene.fog = new THREE.Fog(P.fog, 105, 640);
+    paintSky(0, 1, 0, this.scene.fog as THREE.Fog);
   }
 
   private buildLights(): void {
@@ -425,18 +400,63 @@ export class Game {
     this.scene.add(this.hemi);
     const sun = new THREE.DirectionalLight(0xfff2dd, 1.7);
     this.sun = sun;
-    sun.position.set(80, 150, -40);
     sun.target.position.set(0, 0, -120);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     const cam = sun.shadow.camera;
     cam.left = -160;
     cam.right = 160;
-    cam.top = 300;
-    cam.bottom = -160;
-    cam.near = 20;
-    cam.far = 450;
+    cam.near = 10;
+    cam.far = 760;
     this.scene.add(sun, sun.target);
+    this.aimSun(0);
+  }
+
+  /** Take something out of the world and free its graphics memory. */
+  private drop(o: THREE.Object3D): void {
+    this.scene.remove(o);
+    disposeGroup(o);
+  }
+
+  /** The same for aircraft, whose painted skins are cached for the next one. */
+  private dropPlane(o: THREE.Object3D): void {
+    this.scene.remove(o);
+    o.traverse((m) => {
+      if (m instanceof THREE.Mesh) m.geometry.dispose();
+    });
+  }
+
+  private dropGround(o: GroundObj): void {
+    if (o.kind === 'parked') this.dropPlane(o.group);
+    else this.drop(o.group);
+  }
+
+  /** If frames stay slow, first draw at plain screen resolution, then thin out the woods. */
+  private keepPace(dt: number): void {
+    const p = this.pace;
+    p.dt += (dt - p.dt) * 0.05;
+    p.slow = p.dt > 0.026 ? p.slow + dt : 0;
+    if (p.slow < 3 || p.saving >= 2) return;
+    p.slow = 0;
+    if (++p.saving === 1 && this.renderer.getPixelRatio() > 1) this.renderer.setPixelRatio(1);
+    else {
+      p.saving = 2;
+      this.chunks.forEach(thinPlants);
+    }
+  }
+
+  /** Point the light for this moment of the day and keep the shadow map over the ground ahead. */
+  private aimSun(cycle: number): void {
+    const dir = sunDirection(cycle, world.uSunDir.value);
+    // The light stays a little above the sun you see, or shadows would run on for ever.
+    this.sun.position.set(dir.x, Math.max(dir.y, 0.34), dir.z).normalize().multiplyScalar(320).add(this.sun.target.position);
+    const cam = this.sun.shadow.camera;
+    const top = dir.z > 0 ? 300 : 160;
+    if (cam.top !== top) {
+      cam.top = top;
+      cam.bottom = top - 460;
+      cam.updateProjectionMatrix();
+    }
   }
 
   private buildWorld(): void {
@@ -446,17 +466,17 @@ export class Game {
       this.chunks.push(chunk);
       this.scene.add(chunk);
     }
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 16; i++) {
       const cloud = makeCloud();
       const yMin = (cloud.userData.yMin as number) ?? 44;
       const yMax = (cloud.userData.yMax as number) ?? 60;
       cloud.position.set(
-        (Math.random() - 0.5) * 340,
+        (Math.random() - 0.5) * 760,
         yMin + Math.random() * (yMax - yMin),
         60 - Math.random() * 600,
       );
       this.clouds.push(cloud);
-      this.cloudMats.push((cloud.children[0] as THREE.Mesh).material as THREE.MeshLambertMaterial);
+      this.cloudMats.push((cloud.children[0] as THREE.Sprite).material);
       this.scene.add(cloud);
     }
     for (let i = 0; i < 4; i++) {
@@ -530,22 +550,17 @@ export class Game {
       THREE.MathUtils.lerp(1.7, 0.55, w) * THREE.MathUtils.lerp(0.14, 1, d) + this.lightningBoost * 0.9;
     this.hemi.intensity =
       THREE.MathUtils.lerp(0.95, 0.55, w) * THREE.MathUtils.lerp(0.32, 1, d) + this.lightningBoost * 1.3;
-    this.sun.color.set(0xfff2dd).lerp(new THREE.Color(0xff9a5a), dusk * 0.7);
+    this.sun.color.set(0xfff2dd).lerp(new THREE.Color(0xff9a5a), dusk * 0.7).lerp(new THREE.Color(0xb9cdf0), d < 0.05 ? 1 : 0);
+    this.aimSun(cyc);
     const fog = this.scene.fog as THREE.Fog;
-    fog.color.set(P.fog).lerp(new THREE.Color(0x6b7683), w).lerp(new THREE.Color(0x18222e), 1 - d);
-    fog.near = THREE.MathUtils.lerp(260, 170, w);
+    paintSky(w, d, dusk, fog);
+    setNight(Math.max(1 - d, w * 0.5));
+    // Haze starts just beyond the player's plane, so aircraft stand out from the fields behind them.
+    fog.near = THREE.MathUtils.lerp(105, 90, w);
     fog.far = THREE.MathUtils.lerp(640, 430, w);
     for (const m of this.cloudMats) {
-      m.color.set(0xffffff).lerp(new THREE.Color(0x4b525c), w).lerp(new THREE.Color(0x2a3340), (1 - d) * 0.8);
+      m.color.set(0xffffff).lerp(new THREE.Color(0xf2a679), dusk * 0.75).lerp(new THREE.Color(0x4b525c), w * 0.85).lerp(new THREE.Color(0x1d2735), (1 - d) * 0.92);
     }
-    if (
-      Math.abs(w - this.lastSkyW) > 0.02 ||
-      Math.abs(d - this.lastSkyD) > 0.02 ||
-      Math.abs(dusk - this.lastDusk) > 0.03
-    ) {
-      this.paintSky(w, d, dusk);
-    }
-
     // Rain streaks fade in past the overcast stage.
     const rainAmount = THREE.MathUtils.clamp((w - 0.6) / 0.4, 0, 1);
     this.rain.visible = rainAmount > 0.02;
@@ -569,7 +584,7 @@ export class Game {
     const bolt = makeLightning();
     bolt.position.set((Math.random() - 0.5) * 440, 0, -120 - Math.random() * 280);
     this.scene.add(bolt);
-    setTimeout(() => this.scene.remove(bolt), lifeMs);
+    setTimeout(() => this.drop(bolt), lifeMs);
     this.lightningBoost = 1;
     const flash = document.getElementById('flash');
     if (flash) {
@@ -587,9 +602,10 @@ export class Game {
   choosePlane(type: PlaneType): void {
     const def = PLANE_MAP[type] ?? PLANE_MAP[DEFAULT_PLANE];
     this.planeType = def.id;
+    this.audio.setJet(JET_VOICES[def.id] ?? null);
     this.maxBombs = def.bombs;
     const pos = this.player?.position.clone();
-    if (this.player) this.scene.remove(this.player);
+    if (this.player) this.dropPlane(this.player);
     const model = makePlane(def.form, def.body, def.wing, def.detail, def.id);
     const { group, prop, prop2 } = model;
     group.position.copy(pos ?? new THREE.Vector3(0, this.alt, PLAYER_Z));
@@ -693,12 +709,12 @@ export class Game {
   start(plane?: PlaneType): void {
     if (plane && plane !== this.planeType) this.choosePlane(plane);
     // Clear any leftover entities from the previous sortie.
-    for (const e of this.enemies) this.scene.remove(e.group);
-    for (const o of this.groundObjs) this.scene.remove(o.group);
-    for (const b of this.bullets) this.scene.remove(b.mesh);
-    for (const b of this.bombs) this.scene.remove(b.mesh);
-    for (const p of this.particles) this.scene.remove(p.mesh);
-    for (const f of this.flashes) this.scene.remove(f.mesh);
+    for (const e of this.enemies) this.dropPlane(e.group);
+    for (const o of this.groundObjs) this.dropGround(o);
+    for (const b of this.bullets) this.drop(b.mesh);
+    for (const b of this.bombs) this.drop(b.mesh);
+    for (const p of this.particles) this.drop(p.mesh);
+    for (const f of this.flashes) this.drop(f.mesh);
     this.enemies = [];
     this.groundObjs = [];
     this.bullets = [];
@@ -786,6 +802,7 @@ export class Game {
 
   update(dt: number, now: number): void {
     this.now = now;
+    this.keepPace(dt);
     this.animateAirframe(dt);
 
     // Photo mode: freeze the world, orbit the camera.
@@ -1446,6 +1463,8 @@ export class Game {
 
   /** Coastal targets while flying the coast biome: warships at sea, lighthouses ashore. */
   private spawnCoastTarget(): void {
+    const shore = this.shoreAt(-510);
+    if (shore < -100) return; // the sea has not reached this stretch yet
     if (Math.random() < 0.6) {
       const ship = makeWarship();
       ship.position.set(-(95 + Math.random() * 130), 0, -510);
@@ -1454,9 +1473,36 @@ export class Game {
       this.groundObjs.push({ group: ship, kind: 'warship', hp: GROUND_STATS.warship.hp, fireAt: Infinity });
     } else {
       const lh = makeLighthouse();
-      lh.position.set(-(46 + Math.random() * 14), 0, -510);
+      lh.position.set(shore + 9, 0, -510);
       this.scene.add(lh);
       this.groundObjs.push({ group: lh, kind: 'lighthouse', hp: GROUND_STATS.lighthouse.hp, fireAt: Infinity });
+    }
+  }
+
+  /** X of the waterline at a world z; far off to the left when there is no sea. */
+  private shoreAt(z: number): number {
+    const chunk = this.chunks.find((c) => Math.abs(c.position.z - z) <= CHUNK_D / 2);
+    return chunk ? (chunk.userData.shore as (z: number) => number)(z - chunk.position.z) : -720;
+  }
+
+  /** Clear trees and hedges from under a ground object. */
+  private makeClearing(o: GroundObj, chunks: THREE.Group[]): void {
+    const at = o.group.position;
+    const size = CLEARING[o.kind] ?? (o.hillR ? [o.hillR * 1.15, (o.hillRz ?? o.hillR) * 1.15] : null);
+    if (!size) return;
+    const [w, d] = size;
+    for (const chunk of chunks) {
+      const cz = chunk.position.z;
+      if (Math.abs(cz - at.z) > CHUNK_D / 2 + (o.river ? RIVER_LEN / 2 : d)) continue;
+      clearPlants(chunk, (x, z) => {
+        const rel = z + cz - at.z;
+        if (!o.river) return Math.abs(x - at.x) < w && Math.abs(rel) < d;
+        if (Math.abs(rel) > RIVER_LEN / 2) return false;
+        const off = Math.abs(x - at.x - riverXAt(o.river, rel));
+        if (off > w * 4) return false;
+        const slope = (riverXAt(o.river, rel + 6) - riverXAt(o.river, rel - 6)) / 12;
+        return off / Math.hypot(1, slope) < w;
+      });
     }
   }
 
@@ -1467,7 +1513,7 @@ export class Game {
     const lake = makeLake();
     lake.position.set(x, 0, -510 - Math.random() * 30);
     this.scene.add(lake);
-    this.groundObjs.push({ group: lake, kind: 'lake', hp: 99, fireAt: Infinity });
+    this.groundObjs.push({ group: lake, kind: 'lake', hp: 99, fireAt: Infinity, hillR: lake.userData.r });
     return true;
   }
 
@@ -1485,7 +1531,7 @@ export class Game {
         const h = 5 + Math.random() * 6;
         const rz = r * (0.8 + Math.random() * 0.5);
         if (!this.blocksRunwayLane('hill', x, r - 10)) {
-          const hill = makeRollingHill(r, h, rz);
+          const hill = makeRollingHill(r, h, rz, this.currentBiome);
           hill.position.set(x, 0, z);
           this.scene.add(hill);
           this.groundObjs.push({
@@ -1505,7 +1551,7 @@ export class Game {
         const h = 9 + Math.random() * 11;
         const hx = cx + i * (r * 1.5) * (Math.random() < 0.5 ? -1 : 1);
         if (this.blocksRunwayLane('hill', hx, r - 10)) continue;
-        const hill = makeHill(r, h);
+        const hill = makeHill(r, h, this.currentBiome);
         hill.position.set(hx, 0, -505 - Math.random() * 40);
         this.scene.add(hill);
         this.groundObjs.push({
@@ -1533,7 +1579,7 @@ export class Game {
       edgePush: 0, // canyon ends stay in line; you fly in over the tapered walls
     };
     const baseX = (Math.random() - 0.5) * 20;
-    const group = makeCanyon(params);
+    const group = makeCanyon(params, this.currentBiome);
     group.position.set(baseX, 0, -500 - RIVER_LEN / 2);
     this.scene.add(group);
     this.groundObjs.push({ group, kind: 'canyon', hp: 99, fireAt: Infinity, river: params });
@@ -1718,6 +1764,11 @@ export class Game {
 
   private updateGroundObjs(dt: number): void {
     const p = this.player.position;
+    for (const o of this.groundObjs) {
+      if (o.cleared) continue;
+      o.cleared = true;
+      this.makeClearing(o, this.chunks);
+    }
     for (let i = this.groundObjs.length - 1; i >= 0; i--) {
       const o = this.groundObjs[i];
       const pos = o.group.position;
@@ -1830,7 +1881,7 @@ export class Game {
       }
 
       if (pos.z > (isLane(o.kind) ? RIVER_LEN / 2 + 200 : 140)) {
-        this.scene.remove(o.group);
+        this.dropGround(o);
         this.groundObjs.splice(i, 1);
       }
     }
@@ -1888,7 +1939,7 @@ export class Game {
       }
 
       if (dead) {
-        this.scene.remove(b.mesh);
+        this.drop(b.mesh);
         this.bullets.splice(i, 1);
       }
     }
@@ -1906,7 +1957,7 @@ export class Game {
 
       if (pos.y <= 0.4) {
         this.detonate(pos);
-        this.scene.remove(b.mesh);
+        this.drop(b.mesh);
         this.bombs.splice(i, 1);
       }
     }
@@ -1931,11 +1982,7 @@ export class Game {
     if (o.damaged) return;
     o.damaged = true;
     o.fireAt = Infinity; // damaged AA guns stop firing
-    o.group.traverse((child) => {
-      if (child instanceof THREE.Mesh) {
-        (child.material as THREE.MeshLambertMaterial).color.multiplyScalar(0.5);
-      }
-    });
+    char(o.group, 0.5);
     const roof = o.group.children[o.group.children.length - 1];
     roof.rotation.z += 0.18;
     roof.position.y -= 0.5;
@@ -1980,11 +2027,7 @@ export class Game {
       }
     } else {
       // Tanks, guns, and depots burn out in place.
-      o.group.traverse((child) => {
-        if (child instanceof THREE.Mesh) {
-          (child.material as THREE.MeshLambertMaterial).color.multiplyScalar(0.3);
-        }
-      });
+      char(o.group, 0.3);
       if (o.barrel) o.barrel.rotation.x = 1.5; // barrel slumps
       if (o.kind === 'ship') o.group.position.y = -0.55; // settles into the water
     }
@@ -1992,18 +2035,16 @@ export class Game {
 
   private spawnSmoke(at: THREE.Vector3, scale: number): void {
     const s = (0.7 + Math.random() * 0.7) * scale;
-    const shade = 0.18 + Math.random() * 0.25;
-    const mesh = new THREE.Mesh(
-      new THREE.BoxGeometry(s, s, s),
-      new THREE.MeshBasicMaterial({ color: new THREE.Color(shade, shade, shade) }),
-    );
+    const mesh = makeSmoke((0.05 + Math.random() * 0.1) * (0.25 + 0.75 * this.dayness));
+    mesh.userData.size = s * 2.6;
+    mesh.scale.setScalar(0.01);
     mesh.position.set(
       at.x + (Math.random() - 0.5) * 2,
       at.y + 1 + Math.random() * 2,
       at.z + (Math.random() - 0.5) * 2,
     );
     const vel = new THREE.Vector3((Math.random() - 0.5) * 1.5, 5 + Math.random() * 3, (Math.random() - 0.5) * 1.5);
-    const life = 1.1 + Math.random() * 0.6;
+    const life = 1.8 + Math.random() * 0.9;
     this.particles.push({ mesh, vel, grav: -1.5, life, maxLife: life });
     this.scene.add(mesh);
   }
@@ -2011,6 +2052,11 @@ export class Game {
   // ------------------------------------------------------------- world & fx
 
   private updateTerrain(dt: number): void {
+    world.uTime.value = (world.uTime.value + dt) % 3600;
+    world.uScroll.value = (world.uScroll.value + this.scroll * dt) % SCROLL_WRAP;
+    this.ridge = THREE.MathUtils.damp(this.ridge, { alpine: 1.7, steppe: 0.7, coast: 0.8, forest: 1.1, farmland: 0.9, meadow: 1 }[this.currentBiome], 0.15, dt);
+    this.seaView = THREE.MathUtils.damp(this.seaView, this.shoreAt(-560) > -300 ? 1 : 0, 0.4, dt);
+    setHorizon(this.ridge, this.seaView);
     // The landscape drifts between biome regions over time.
     if (this.now > this.nextBiomeAt) {
       this.nextBiomeAt = this.now + 50000 + Math.random() * 40000;
@@ -2029,20 +2075,27 @@ export class Game {
       if (chunk.position.z > 120 + CHUNK_D / 2) {
         // Recycle by rebuilding in the current biome.
         const z = chunk.position.z - CHUNK_D * CHUNK_COUNT;
-        this.scene.remove(chunk);
-        disposeGroup(chunk);
-        const fresh = makeChunk(this.currentBiome);
+        this.drop(chunk);
+        // The chunk nearer the camera sets how this one's near edge must look.
+        const next = this.chunks.find((c) => Math.abs(c.position.z - z - CHUNK_D) < CHUNK_D / 2);
+        const fresh = makeChunk(this.currentBiome, next?.userData.biome as Biome | undefined);
         fresh.position.z = z;
+        for (const o of this.groundObjs) this.makeClearing(o, [fresh]);
+        if (this.pace.saving === 2) thinPlants(fresh);
         this.scene.add(fresh);
         this.chunks[i] = fresh;
       }
     }
     for (const cloud of this.clouds) {
       cloud.position.z += this.scroll * 1.15 * dt;
-      if (cloud.position.z > 100) {
+      if (cloud.position.z > 60) {
         cloud.position.z = -620;
-        cloud.position.x = (Math.random() - 0.5) * 300;
+        cloud.position.x = (Math.random() - 0.5) * 760;
       }
+      // Drift in out of the haze and melt away before passing the camera.
+      const mat = (cloud.children[0] as THREE.Sprite).material;
+      const { smoothstep } = THREE.MathUtils;
+      mat.opacity = (mat.userData.opacity as number) * smoothstep(cloud.position.z, -620, -430) * (1 - smoothstep(cloud.position.z, -110, 20));
     }
     // Bird flocks flap along below the flight paths.
     for (const f of this.flocks) {
@@ -2108,12 +2161,19 @@ export class Game {
       const p = this.particles[i];
       p.life -= dt;
       if (p.life <= 0) {
-        this.scene.remove(p.mesh);
+        this.drop(p.mesh);
         this.particles.splice(i, 1);
         continue;
       }
       p.vel.y -= p.grav * dt;
       p.mesh.position.addScaledVector(p.vel, dt);
+      if (p.mesh instanceof THREE.Sprite) { // smoke swells and fades, and drifts back with the land
+        const age = 1 - p.life / p.maxLife;
+        p.mesh.position.z += this.scroll * 0.75 * dt;
+        p.mesh.scale.setScalar((p.mesh.userData.size as number) * (0.7 + age * 2.4));
+        p.mesh.material.opacity = Math.min(1, age * 8) * (1 - age) * 0.9;
+        continue;
+      }
       p.mesh.rotation.x += dt * 6;
       p.mesh.rotation.y += dt * 5;
       const s = p.life / p.maxLife;
@@ -2123,7 +2183,7 @@ export class Game {
       const f = this.flashes[i];
       f.life -= dt;
       if (f.life <= 0) {
-        this.scene.remove(f.mesh);
+        this.drop(f.mesh);
         this.flashes.splice(i, 1);
         continue;
       }
@@ -2179,7 +2239,7 @@ export class Game {
   // ------------------------------------------------------------- damage
 
   private removeEnemy(i: number): void {
-    this.scene.remove(this.enemies[i].group);
+    this.dropPlane(this.enemies[i].group);
     this.enemies.splice(i, 1);
   }
 

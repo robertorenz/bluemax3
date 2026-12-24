@@ -24,6 +24,9 @@ const MUSIC_MELODY: (number | null)[][] = [
 ];
 const midiHz = (m: number): number => 440 * Math.pow(2, (m - 69) / 12);
 
+/** How a jet sounds: turbine pitch in Hz at full power, whine and roar levels, and afterburner crackle. */
+export interface JetVoice { whine: number; hiss: number; roar: number; burner: number }
+
 export class AudioFx {
   private ctx: AudioContext | null = null;
   private master!: GainNode;
@@ -34,6 +37,14 @@ export class AudioFx {
   private engineFilter!: BiquadFilterNode;
   private engineOscA!: OscillatorNode;
   private engineOscB!: OscillatorNode;
+  private jet: JetVoice | null = null;
+  private jetGain!: GainNode;
+  private jetRumble!: BiquadFilterNode;
+  private jetRumbleGain!: GainNode;
+  private jetBlast!: BiquadFilterNode;
+  private jetBlastGain!: GainNode;
+  private jetBurner!: GainNode;
+  private jetWhine!: { osc: OscillatorNode; gain: GainNode; ratio: number; level: number }[];
   private rainGain!: GainNode;
   private noise!: AudioBuffer;
   private muted = false;
@@ -83,6 +94,8 @@ export class AudioFx {
     this.engineOscA.start();
     this.engineOscB.start();
 
+    this.buildJet(ctx);
+
     // Rain: looped noise through a lowpass, silent until weather calls for it.
     const rainSrc = ctx.createBufferSource();
     rainSrc.buffer = this.noise;
@@ -94,6 +107,67 @@ export class AudioFx {
     this.rainGain.gain.value = 0;
     rainSrc.connect(rainLp).connect(this.rainGain).connect(this.sfx);
     rainSrc.start();
+  }
+
+  /** Jet engine: low rumble, broadband blast, turbine whine and afterburner crackle. */
+  private buildJet(ctx: AudioContext): void {
+    this.jetGain = ctx.createGain();
+    this.jetGain.gain.value = 0;
+    this.jetGain.connect(this.sfx);
+
+    // Four seconds of noise: long enough that the loop has no audible beat.
+    const n = ctx.sampleRate * 4;
+    const buf = ctx.createBuffer(1, n, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    // Crackle: the same length of noise, broken into short irregular bursts.
+    const pops = ctx.createBuffer(1, n, ctx.sampleRate);
+    const c = pops.getChannelData(0);
+    let env = 0;
+    for (let i = 0; i < n; i++) {
+      if (Math.random() < 55 / ctx.sampleRate) env = 0.4 + Math.random() * 0.6;
+      env *= 1 - 70 / ctx.sampleRate;
+      c[i] = d[i] * env;
+    }
+    const noise = (buffer: AudioBuffer, type: BiquadFilterType, freq: number, q: number, out: AudioNode): BiquadFilterNode => {
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      src.loop = true;
+      const f = ctx.createBiquadFilter();
+      f.type = type;
+      f.frequency.value = freq;
+      f.Q.value = q;
+      src.connect(f).connect(out);
+      src.start();
+      return f;
+    };
+    const gain = (): GainNode => {
+      const g = ctx.createGain();
+      g.gain.value = 0;
+      g.connect(this.jetGain);
+      return g;
+    };
+    this.jetRumbleGain = gain();
+    this.jetRumble = noise(buf, 'lowpass', 160, 0.8, this.jetRumbleGain);
+    this.jetBlastGain = gain();
+    this.jetBlast = noise(buf, 'bandpass', 600, 0.5, this.jetBlastGain);
+    this.jetBurner = gain();
+    noise(pops, 'lowpass', 900, 0.6, this.jetBurner);
+
+    // Compressor and turbine tones, slightly out of tune with each other.
+    this.jetWhine = [[1, 1], [1.013, 0.7], [1.52, 0.35]].map(([ratio, level]) => {
+      const osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      const g = gain();
+      osc.connect(g);
+      osc.start();
+      return { osc, gain: g, ratio, level };
+    });
+  }
+
+  /** Choose the engine: a jet voice, or null for a propeller. Works before the audio has started. */
+  setJet(voice: JetVoice | null): void {
+    this.jet = voice;
   }
 
   // ------------------------------------------------------------- music
@@ -244,10 +318,26 @@ export class AudioFx {
     sub.stop(t + 1.4);
   }
 
-  /** Drive the engine drone; intensity 0..1 maps to rpm pitch and volume. */
+  /** Drive the engine sound; intensity 0..1 maps to rpm pitch and volume. */
   setEngine(intensity: number): void {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
+    const jet = this.jet;
+    this.jetGain.gain.setTargetAtTime(jet && intensity > 0 ? 1.3 + intensity * 0.6 : 0, t, 0.15);
+    if (jet) {
+      this.engineGain.gain.setTargetAtTime(0, t, 0.08);
+      const spool = 0.35; // turbines take a moment to follow the throttle
+      this.jetRumble.frequency.setTargetAtTime(120 + intensity * 260, t, spool);
+      this.jetRumbleGain.gain.setTargetAtTime(jet.roar * (0.2 + intensity * 0.5), t, spool);
+      this.jetBlast.frequency.setTargetAtTime(420 + intensity * 1100, t, spool);
+      this.jetBlastGain.gain.setTargetAtTime(jet.hiss * (0.05 + intensity * 0.2), t, spool);
+      this.jetBurner.gain.setTargetAtTime(jet.burner * Math.max(0, intensity - 0.55) * 1.1, t, 0.12);
+      for (const w of this.jetWhine) {
+        w.osc.frequency.setTargetAtTime(jet.whine * w.ratio * (0.5 + intensity * 0.5), t, spool);
+        w.gain.gain.setTargetAtTime(0.011 * w.level * (1 - intensity * 0.45), t, spool);
+      }
+      return;
+    }
     this.engineOscA.frequency.setTargetAtTime(45 + intensity * 52, t, 0.08);
     this.engineOscB.frequency.setTargetAtTime(22 + intensity * 26, t, 0.08);
     this.engineFilter.frequency.setTargetAtTime(250 + intensity * 720, t, 0.08);

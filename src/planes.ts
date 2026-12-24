@@ -1,3 +1,4 @@
+import type { JetVoice } from './audio';
 import type { PlaneForm } from './models';
 
 /** A pilot's aircraft: geometry recipe, livery, handling, armament, unlock cost. */
@@ -179,3 +180,15 @@ export const PLANE_MAP: Record<string, PlaneDef> =
   Object.fromEntries(PLANES.map((p) => [p.id, p]));
 
 export const DEFAULT_PLANE = 'camel';
+
+/** Engine sound of every jet in the hangar; the rest have propellers. */
+export const JET_VOICES: Partial<Record<PlaneType, JetVoice>> = {
+  me262: { whine: 2100, hiss: 0.75, roar: 0.75, burner: 0 }, // early axial jets: thin and whistling
+  ho229: { whine: 1950, hiss: 0.7, roar: 0.7, burner: 0 },
+  f14: { whine: 2900, hiss: 1, roar: 1.1, burner: 1 },
+  f15: { whine: 3200, hiss: 1.05, roar: 1.1, burner: 1 },
+  f16: { whine: 3500, hiss: 1, roar: 0.95, burner: 0.9 },
+  f18: { whine: 3800, hiss: 1.05, roar: 0.95, burner: 0.9 },
+  f117: { whine: 2600, hiss: 0.6, roar: 0.6, burner: 0 }, // shrouded exhausts, no afterburner
+  sr71: { whine: 2400, hiss: 1.1, roar: 1.3, burner: 1.2 },
+};
