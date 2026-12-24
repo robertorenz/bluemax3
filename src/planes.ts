@@ -13,6 +13,10 @@ export interface PlaneDef {
   dive: number;
   bombs: number;
   gunMs: number;
+  /** Hits it can take in a sortie; 3 unless given. */
+  lives?: number;
+  /** A tank-busting gun: every burst also rakes the ground ahead. */
+  cannon?: boolean;
   body: number;
   wing: number;
   detail: number;
@@ -119,6 +123,10 @@ export const PLANES: PlaneDef[] = [
       wings: [{ y: 0.5, span: 9.8, chord: 2.1, planform: 'taper', taper: 0.55 }] },
     steer: 58, climb: 16, dive: 23, bombs: 28, gunMs: 110,
     body: 0x5a6470, wing: 0x828c98, detail: 0x3a424c, xp: 36000 },
+  { id: 'zero', label: 'A6M Zero', year: 1940, desc: 'Out-turns its rivals, but carries no armour: 2 lives',
+    form: { airframe: 'zero', fuselage: 'slim', nose: 'radial', era: 'ww2', gear: 'retract', wings: [] },
+    steer: 70, climb: 18, dive: 19, bombs: 20, gunMs: 110, lives: 2,
+    body: 0xc3c7b2, wing: 0xb7bba6, detail: 0x24262b, xp: 40000 },
   { id: 'p40', label: 'P-40 Flying Tiger', year: 1941, desc: 'Shark mouth, heavy bomb load',
     form: { airframe: 'p40', fuselage: 'deep', nose: 'chin', mouth: true, canopy: 'closed', nation: 'us', dihedral: 0.07, exhaust: true,
       era: 'ww2', livery: 'olive', tail: 'square', gear: 'retract', blades: 3,
@@ -136,11 +144,19 @@ export const PLANES: PlaneDef[] = [
       wings: [{ y: 0.5, span: 11, chord: 2.2, planform: 'taper', taper: 0.55 }] },
     steer: 62, climb: 17.5, dive: 24, bombs: 32, gunMs: 100,
     body: 0x9aa2ab, wing: 0xc2c9d1, detail: 0x4a5560, xp: 50000 },
+  { id: 'corsair', label: 'F4U Corsair', year: 1942, desc: 'Bent wings, huge propeller, and a load of bombs and rockets',
+    form: { airframe: 'corsair', fuselage: 'slim', nose: 'radial', nation: 'us', era: 'ww2', gear: 'retract', wings: [] },
+    steer: 61, climb: 18, dive: 26, bombs: 38, gunMs: 92,
+    body: 0x35558a, wing: 0x2e4a78, detail: 0xc9a227, xp: 52000 },
   { id: 'tbf', label: 'TBF Avenger', year: 1942, desc: 'Navy torpedo bomber: 46 bombs, built like a tank',
     form: { airframe: 'tbf', fuselage: 'tbf', nose: 'radial', nation: 'us', era: 'ww2', livery: 'navy', tail: 'rounded', finScale: 1.4, gear: 'retract', blades: 3, wings: [],
       wingsDetailed: [{ y: 1.0, span: 15.4, chord: 2.9, planform: 'taper', taper: 0.5, thick: 0.15, dihedral: 0.1 }] },
     steer: 44, climb: 13, dive: 19, bombs: 46, gunMs: 135,
     body: 0x3d5166, wing: 0x51677e, detail: 0x8fa3b5, xp: 55000 },
+  { id: 'b17', label: 'B-17 Flying Fortress', year: 1943, desc: 'Four engines, 60 bombs, guns all round: 4 lives',
+    form: { airframe: 'b17', fuselage: 'slim', nose: 'radial', nation: 'us', era: 'ww2', gear: 'retract', wings: [] },
+    steer: 41, climb: 12.5, dive: 17, bombs: 60, gunMs: 72, lives: 4,
+    body: 0xc3c9cd, wing: 0xb3babf, detail: 0xa92f25, xp: 58000 },
   { id: 'me262', label: 'Me 262 Schwalbe', year: 1944, desc: 'The first jet — nothing else comes close',
     form: { airframe: 'me262', fuselage: 'me262', nose: 'spinner', nation: 'de', era: 'ww2', livery: 'rlmlate', tail: 'angular', finScale: 1.3, gear: 'retract', wings: [],
       wingsDetailed: [{ y: 0.45, span: 12.6, chord: 2.4, planform: 'taper', taper: 0.45, sweep: 0.3, thick: 0.11 }] },
@@ -150,10 +166,22 @@ export const PLANES: PlaneDef[] = [
     form: { airframe: 'ho229', fuselage: 'ho229', nose: 'spinner', nation: 'de', era: 'ww2', livery: 'rlmlate', gear: 'retract', wings: [] },
     steer: 62, climb: 16, dive: 25, bombs: 34, gunMs: 95,
     body: 0x474c50, wing: 0x565c60, detail: 0x2f3438, xp: 70000 },
+  { id: 'f86', label: 'F-86 Sabre', year: 1949, desc: 'Swept-wing dogfighter with six fast guns and a steep dive',
+    form: { airframe: 'f86', fuselage: 'slim', nose: 'spinner', nation: 'us', era: 'ww2', gear: 'retract', wings: [] },
+    steer: 68, climb: 17, dive: 28, bombs: 28, gunMs: 74,
+    body: 0xc3c9cd, wing: 0xb2b9be, detail: 0xdfb32c, xp: 73000 },
+  { id: 'mig15', label: 'MiG-15', year: 1949, desc: 'The Sabre\'s rival: out-climbs it on a lighter load',
+    form: { airframe: 'mig15', fuselage: 'slim', nose: 'spinner', nation: 'ussr', era: 'ww2', gear: 'retract', wings: [] },
+    steer: 66, climb: 20, dive: 25, bombs: 24, gunMs: 95,
+    body: 0xbcc4c9, wing: 0xaab2b8, detail: 0xb02c22, xp: 76000 },
   { id: 'f14', label: 'F-14 Tomcat', year: 1974, desc: 'Swing-wing fleet defender, black tails',
     form: { airframe: 'f14', fuselage: 'slim', nose: 'spinner', nation: 'us', era: 'ww2', gear: 'retract', wings: [] },
     steer: 64, climb: 18, dive: 27, bombs: 38, gunMs: 85,
     body: 0xb4babd, wing: 0xa9b0b4, detail: 0x3a424c, xp: 80000 },
+  { id: 'a10', label: 'A-10 Warthog', year: 1977, desc: 'Its cannon strafes the ground ahead: 60 bombs, 4 lives',
+    form: { airframe: 'a10', fuselage: 'slim', nose: 'spinner', nation: 'us', era: 'ww2', gear: 'retract', wings: [] },
+    steer: 50, climb: 14, dive: 22, bombs: 60, gunMs: 64, lives: 4, cannon: true,
+    body: 0x717c85, wing: 0x95a0a7, detail: 0x363d43, xp: 85000 },
   { id: 'f15', label: 'F-15 Eagle', year: 1976, desc: 'Air superiority: climbs like nothing else',
     form: { airframe: 'f15', fuselage: 'slim', nose: 'spinner', nation: 'us', era: 'ww2', gear: 'retract', wings: [] },
     steer: 66, climb: 21, dive: 28, bombs: 36, gunMs: 80,
@@ -193,6 +221,9 @@ export const DEFAULT_PLANE = 'camel';
 export const JET_VOICES: Partial<Record<PlaneType, JetVoice>> = {
   me262: { whine: 2100, hiss: 0.75, roar: 0.75, burner: 0 }, // early axial jets: thin and whistling
   ho229: { whine: 1950, hiss: 0.7, roar: 0.7, burner: 0 },
+  f86: { whine: 2300, hiss: 0.8, roar: 0.9, burner: 0 },
+  mig15: { whine: 1900, hiss: 0.75, roar: 0.95, burner: 0 }, // one big centrifugal turbojet
+  a10: { whine: 4300, hiss: 0.8, roar: 0.5, burner: 0 }, // small fans: a hollow, high whistle
   f14: { whine: 2900, hiss: 1, roar: 1.1, burner: 1 },
   f15: { whine: 3200, hiss: 1.05, roar: 1.1, burner: 1 },
   f16: { whine: 3500, hiss: 1, roar: 0.95, burner: 0.9 },
@@ -202,3 +233,13 @@ export const JET_VOICES: Partial<Record<PlaneType, JetVoice>> = {
   b52: { whine: 1700, hiss: 0.9, roar: 1.3, burner: 0 }, // eight big fans: a deep rumble
   b2: { whine: 2200, hiss: 0.6, roar: 0.75, burner: 0 }, // buried and muffled
 };
+
+/** What the enemy flies against a hangar type; `null` is the old mixed bag of biplanes, triplanes and monoplanes. */
+export type Foe = 'zero' | 'corsair' | 'mig15' | 'f86';
+const AXIS = ['bf109', 'zero', 'me262', 'ho229'];
+export function foeOf(def: PlaneDef): Foe | null {
+  if (def.id === 'mig15') return 'f86';
+  if (AXIS.includes(def.id)) return 'corsair';
+  if (def.form.airframe === 'aa1' || def.year < 1930) return null; // the trainer meets only the easy ones
+  return def.year < 1947 ? 'zero' : 'mig15';
+}

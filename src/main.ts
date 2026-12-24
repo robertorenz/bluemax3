@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Game, type Hud } from './game';
 import {
-  makePlane, ENEMY_FORMS, makeBlimp, makeBridge, makeFactory, makeTank,
+  makePlane, makeFoe, ENEMY_FORMS, makeBlimp, makeBridge, makeFactory, makeTank,
   makeShip, makeDepot, makeAAGun, makeCar, makeBuilding, makeCastle, makeWindmill,
   makeBalloon, makeEnemyBomber, makeLocomotive, makeTrainCar, makeWarship,
   makeHangar, makeLighthouse, makeControlTower,
@@ -88,9 +88,13 @@ const SCORE_TABLE: { label: string; pts: number; build: () => THREE.Object3D }[]
   { label: 'Warship', pts: 250, build: makeWarship },
   { label: 'Balloon', pts: 250, build: () => makeBalloon().group },
   { label: 'Locomotive', pts: 200, build: makeLocomotive },
+  { label: 'Enemy MiG-15', pts: 160, build: () => makeFoe('mig15').group },
+  { label: 'Enemy Sabre', pts: 160, build: () => makeFoe('f86').group },
   { label: 'Enemy Triplane', pts: 150, build: () => makePlane(ENEMY_FORMS.tri, 0x9c3b34, 0xd0685c, 0xeed8d4).group },
   { label: 'Bridge', pts: 150, build: makeBridge },
   { label: 'Factory', pts: 125, build: makeFactory },
+  { label: 'Enemy Corsair', pts: 140, build: () => makeFoe('corsair').group },
+  { label: 'Enemy Zero', pts: 130, build: () => makeFoe('zero').group },
   { label: 'Enemy Monoplane', pts: 120, build: () => makePlane(ENEMY_FORMS.mono, 0x5a5f66, 0x7d838c, 0xeed8d4).group },
   { label: 'Enemy Biplane', pts: 100, build: () => makePlane(ENEMY_FORMS.bi, 0x8c4a45, 0xc47a6e, 0xeed8d4).group },
   { label: 'Tank', pts: 100, build: () => makeTank().group },

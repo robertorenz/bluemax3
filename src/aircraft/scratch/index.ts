@@ -29,6 +29,13 @@ import { SR71 } from './sr71';
 import { AA1 } from './aa1';
 import { B52 } from './b52';
 import { B2 } from './b2';
+import { ZERO } from './zero';
+import { CORSAIR } from './corsair';
+import { B17 } from './b17';
+import { F86 } from './f86';
+import { MIG15 } from './mig15';
+import { A10 } from './a10';
+import { aced } from './ace';
 
 /** Every scratch-built aircraft, in every style. */
 export const SCRATCH: Record<Airframe, (style: Style) => PlaneModel> = {
@@ -60,4 +67,18 @@ export const SCRATCH: Record<Airframe, (style: Style) => PlaneModel> = {
   aa1: (s) => assemble(AA1, s),
   b52: (s) => assemble(B52, s),
   b2: (s) => assemble(B2, s),
+  zero: (s) => assemble(ZERO, s),
+  corsair: (s) => assemble(CORSAIR, s),
+  b17: (s) => assemble(B17, s),
+  f86: (s) => assemble(F86, s),
+  mig15: (s) => assemble(MIG15, s),
+  a10: (s) => assemble(A10, s),
+};
+
+/** The same fighters in an enemy ace's red and black. */
+export const ACES: Partial<Record<Airframe, (style: Style) => PlaneModel>> = {
+  zero: (s) => assemble(aced(ZERO), s),
+  corsair: (s) => assemble(aced(CORSAIR), s),
+  f86: (s) => assemble(aced(F86), s),
+  mig15: (s) => assemble(aced(MIG15), s),
 };

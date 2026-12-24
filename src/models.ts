@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-export { makePlane, makeEnemyBomber, ENEMY_FORMS } from './aircraft';
+export { makePlane, makeFoe, makeEnemyBomber, ENEMY_FORMS } from './aircraft';
 export type { PlaneForm, PlaneModel, PlaneShape, Nation } from './aircraft/types';
 import type { PlaneModel } from './aircraft/types';
 export {

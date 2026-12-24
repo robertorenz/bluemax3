@@ -75,6 +75,7 @@ export class Turntable {
     if (this.model) {
       this.model.prop.rotation.z = turn * Math.PI * 14;
       if (this.model.prop2) this.model.prop2.rotation.z = -turn * Math.PI * 14;
+      for (const p of this.model.propsOuter ?? []) p.rotation.z = turn * Math.PI * 14;
     }
     this.renderer.render(this.scene, this.cam);
     this.ctx.clearRect(0, 0, THUMB_W, THUMB_H);

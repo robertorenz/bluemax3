@@ -412,10 +412,11 @@ function smoothOutline(pts: Pt[]): THREE.Vector2[] {
 
 /**
  * Steel-tube-and-fabric tail surface from its outline. `plane` 'h' reads the
- * outline as (x, z), 'v' as (z, y). `hinge` becomes the local origin.
+ * outline as (x, z), 'v' as (z, y). `hinge` becomes the local origin; `uv` is
+ * told which face it is painting (-1 = lower or port).
  */
 export function tailPlate(
-  pts: Pt[], plane: 'h' | 'v', thick: number, hinge: THREE.Vector3, uv: (a: number, b: number) => UV, mat: THREE.Material,
+  pts: Pt[], plane: 'h' | 'v', thick: number, hinge: THREE.Vector3, uv: (a: number, b: number, side: -1 | 1) => UV, mat: THREE.Material,
 ): THREE.Mesh {
   const bevel = thick * 0.42;
   const outline = smoothOutline(pts);
@@ -425,11 +426,12 @@ export function tailPlate(
   const p = src.getAttribute('position');
   const pos: number[] = [], uvs: number[] = [];
   for (let i = 0; i < p.count; i += 3) {
+    const side = p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2) < 3 * (thick / 2 - bevel) ? -1 : 1;
     for (const j of [i, i + 2, i + 1]) { // the axis swap mirrors the solid, so reverse the winding
       const a = p.getX(j), b = p.getY(j), t = p.getZ(j) - (thick / 2 - bevel);
       if (plane === 'h') pos.push(a - hinge.x, t - 0, b - hinge.z);
       else pos.push(t, b - hinge.y, a - hinge.z);
-      uvs.push(...uv(a, b));
+      uvs.push(...uv(a, b, side));
     }
   }
   src.dispose();

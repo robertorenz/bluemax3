@@ -11,15 +11,18 @@ selectable styles, from the original blocks to lofted, textured, weathered airfr
 ## Gameplay
 
 **Career progression:** every point you score adds to your career XP, which
-unlocks new aircraft. The hangar holds 28 aircraft spanning 1915–1997 — you start
+unlocks new aircraft. The hangar holds 34 aircraft spanning 1915–1997 — you start
 with the Fokker Eindecker, Sopwith Camel, Fokker Dr.I, and a civilian Grumman AA-1
 trainer, and work up through the
 Albatros D.III, SPAD S.XIII, Sopwith Triplane, Bristol F.2, Fokker D.VII,
 P-26 Peashooter, Gloster Gladiator, Polikarpov I-16, Spitfire Mk I, Bf 109 E,
-P-40 Flying Tiger, P-38 Lightning (twin booms, 40 bombs), P-51 Mustang, the
-TBF Avenger (46-bomb Navy torpedo bomber), the Me 262 Schwalbe (the first jet),
-and the Horten Ho 229 flying wing at 70,000 XP. Then come the modern jets: the
-F-14 Tomcat (80,000), F-15 Eagle (90,000), F-16 Fighting Falcon (100,000),
+A6M Zero (40,000 XP: the tightest turn of its day, but only 2 lives), P-40 Flying Tiger, P-38 Lightning (twin booms, 40 bombs), P-51 Mustang,
+F4U Corsair (52,000), the TBF Avenger (46-bomb Navy torpedo bomber), the B-17 Flying
+Fortress (58,000: four engines, 60 bombs, 4 lives), the Me 262 Schwalbe (the first jet),
+and the Horten Ho 229 flying wing at 70,000 XP. The Korean War
+rivals follow, the F-86 Sabre (73,000) and MiG-15 (76,000), and then the modern jets: the
+F-14 Tomcat (80,000), A-10 Warthog (85,000: 60 bombs, 4 lives, and a cannon that also
+rakes the ground ahead, wrecking tanks and setting buildings alight), F-15 Eagle (90,000), F-16 Fighting Falcon (100,000),
 F/A-18 Hornet (112,000), F-117A Nighthawk (125,000, with 50 bombs), SR-71
 Blackbird (150,000, the fastest climb and dive), and two heavy bombers: the B-52
 Stratofortress (175,000, 80 bombs, slow to turn) and B-2 Spirit (200,000, 64 bombs). Later aircraft generally steer faster, dive harder, and shoot quicker.
@@ -28,8 +31,14 @@ Stratofortress (175,000, 80 bombs, slow to turn) and B-2 Spirit (200,000, 64 bom
 (Supabase, read/insert-only via row-level security), with a local top-10 fallback
 when offline. The HUD shows your all-time personal best.
 
-Enemy air traffic is mixed too: biplanes (100 pts), fast monoplanes (120 pts),
-tough triplanes (150 pts), and huge slow **zeppelins** (300 pts, 7 hits) that lob
+**Enemies of your own time:** the first aircraft and the AA-1 meet biplanes, triplanes and
+monoplanes. From the P-26 on, the enemy flies the **Zero** (130 pts), and against the postwar
+jets the **MiG-15** (160 pts), as lone fighters, bomber escorts, parked aircraft and
+red-and-black aces. Fly for the other side and you meet their rivals instead: Corsairs
+(140 pts) for the Bf 109, Zero, Me 262 and Ho 229, and Sabres (160 pts) for the MiG-15.
+
+Early enemy air traffic is mixed too: biplanes (100 pts), fast monoplanes (120 pts),
+tough triplanes (150 pts), and, in every era, huge slow **zeppelins** (300 pts, 7 hits) that lob
 flak from their gondolas and go up in a chain of fireballs.
 
 Fly your biplane over scrolling low-poly farmland. Bomb buildings and AA guns,
@@ -112,7 +121,7 @@ The hangar menu has a **MODELS** switch with three looks for every aircraft
 | **Detailed** | Airframes lofted from real cross-sections and airfoil profiles: rounded fuselages, elliptical / tapered / rounded-tip wings with dihedral and sweep, proper fins and rudders, radial engines with visible cylinders, spinners, exposed inline cylinder heads and exhaust stacks, framed or bubble canopies with a pilot inside, V-strut undercarriages, spats, interplane and cabane struts with rigging wires. Skins are painted procedurally: doped-fabric rib tapes or panel lines, and period-correct roundels, crosses, stars, fin flashes and rudder stripes. |
 | **Photoreal** | The same airframes in their historical liveries: PC10 over clear-doped linen on the Camel and Bristol, *Black Maria*'s black cowl on the Sopwith Triplane, Fokker streaked dope on the Dr.I, printed lozenge wings on a blue and red D.VII, varnished plywood on the Albatros, French five-colour camouflage on the SPAD, Army blue and yellow on the P-26, RAF Dark Earth / Dark Green with Sky undersides, with squadron codes on the Spitfire and Gladiator, Luftwaffe splinter with mottled flanks and a yellow nose on the Bf 109, late-war greens on the Me 262, two greys on the Ho 229, the Flying Tigers' shark mouth on the P-40, olive drab over neutral grey on the P-38, bare metal with invasion stripes on the Mustang, Navy tri-colour on the Avenger, Soviet green over blue on the I-16. Over that: sun-faded mottle, panel lines and rivet rows baked into normal maps, exhaust staining, chipped leading edges, roughness/metalness maps and sky reflections on canopies and bare metal. Heavier on the GPU; skins are built once and cached. |
 
-**Scratch-built aircraft.** All 28 aircraft have their own hand-modelled airframe
+**Scratch-built aircraft.** All 34 aircraft have their own hand-modelled airframe
 (`src/aircraft/scratch/`), used by every style. They are laid out in metres from
 the real types' dimensions, still entirely in code with no asset files:
 
@@ -141,10 +150,18 @@ the real types' dimensions, still entirely in code with no asset files:
 - **P-51D** — bubble canopy, belly scoop, dorsal fin, D-Day stripes.
 - **P-38** — twin turbocharged booms, nose guns, single tailplane with oval fins.
 - **TBF Avenger** — torpedo-bay belly, long greenhouse, ball turret.
+- **A6M2 Zero** — small black cowl, long rounded wings, many-framed greenhouse, red discs on pale lacquer.
+- **F4U-1D Corsair** — inverted gull wing, long nose, 4 m propeller, rockets, glossy sea blue.
+- **B-17G Flying Fortress** — four engines, plexiglass nose, chin, top, ball and tail turrets,
+  sweeping dorsal fin, bare metal with red bands and a Triangle L.
 - **Me 262** — triangular shark-nosed fuselage, swept wing, underslung jets.
 - **Ho 229** — all wing, with buried jets, a bat tail and tip drag-rudder slots.
 - **Grumman AA-1** — sliding canopy, two seats side by side, castering nosewheel, white and
   orange paint with checkered tips.
+- **F-86F Sabre** — lipped nose intake, swept wings and tail, six gun ports, yellow Korea bands.
+- **MiG-15bis** — barrel body, split intake, wing fences, tailplane high on a huge fin.
+- **A-10C Warthog** — seven-barrelled cannon under a shark mouth, straight cranked wings hung with
+  stores, engines high on the rear fuselage, twin fins.
 - **F-14A Tomcat** — wings spread, fixed gloves, two crew, Phoenix missiles between the
   engines, black fins with skull and crossbones.
 - **F-15C Eagle** — raked box intakes, upright twin fins on tail booms, snag-toothed tailplane.

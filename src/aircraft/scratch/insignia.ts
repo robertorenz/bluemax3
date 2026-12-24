@@ -2,7 +2,7 @@
 export type Insignia =
   | 'cross' | 'french' | 'rfc' | 'balken'
   | 'rafB' | 'rafA' | 'rafA1'
-  | 'star30' | 'star42' | 'star43' | 'star47' | 'starGrey' | 'china' | 'soviet';
+  | 'star30' | 'star42' | 'star43' | 'star47' | 'starGrey' | 'china' | 'soviet' | 'hinomaru';
 
 type Pts = [number, number][];
 export interface Layer { pts: Pts; hex: number }
@@ -39,6 +39,7 @@ export function layers(kind: Insignia, r: number): Layer[] {
     case 'starGrey': return of([rect(r * 2.1, r * 0.36, r * 0.05), 0x565e66], [ring(r * 1.1), 0x565e66], [rect(r * 2, r * 0.25, r * 0.05), 0x99a2a9], [ring(r), 0x565e66], [star(r * 0.98), 0x99a2a9]);
     case 'china': return of([ring(r), 0x2a4a86], [star(r * 0.92, 12, 0.6), WHITE], [ring(r * 0.55), 0x2a4a86], [ring(r * 0.47), WHITE]);
     case 'soviet': return of([star(r * 1.07), 0x1d1c1e], [star(r), 0xb02c22]);
+    case 'hinomaru': return of([ring(r), 0xb3261e]);
   }
 }
 

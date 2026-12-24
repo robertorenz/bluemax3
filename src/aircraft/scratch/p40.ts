@@ -1,7 +1,6 @@
 import { belly, camo, panels, type Airframe } from './assemble';
 import { V, ribsAt, sections } from './kit';
-import type { Region } from './paint';
-import { exhausts, spinner, tapered } from './parts';
+import { exhausts, shark, sharkArt, spinner, tapered } from './parts';
 
 /**
  * Curtiss P-40B (1941): 11.38 m span, 9.66 m long, in the shark mouth and
@@ -21,25 +20,6 @@ const body = sections([
   { z: POST, w: 0.045, top: 0.29, mid: 0.14, bot: 0, kt: 2, kb: 2 },
 ]);
 const W = tapered({ root: 2.72, tipChord: 1.35, tip: 5.69, last: 5.0, sweep: 0.06, round: 0.45 });
-
-/** Grinning jaw, in (z, height above the waist): red gullet, white teeth, and an eye. */
-const JAW: [number, number][] = [[0.06, -0.12], [0.45, -0.2], [0.95, -0.2], [1.45, -0.04], [1.3, -0.3], [0.95, -0.5], [0.5, -0.56], [0.16, -0.4]];
-function shark(r: Region): void {
-  const shape = (pts: [number, number][]) => (c: CanvasRenderingContext2D) => { pts.forEach(([u, v]) => c.lineTo(u, v)); c.closePath(); };
-  r.line(shape(JAW), 0.05, { c: '#1b1a1c' });
-  r.fill(shape(JAW), { c: '#9c2c22', r: 0.5 });
-  const between = (a: [number, number], b: [number, number], n: number, drop: number) => {
-    for (let i = 0; i < n; i++) {
-      const p = (t: number): [number, number] => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-      const m = p((i + 0.5) / n);
-      r.fill(shape([p(i / n), [m[0], m[1] + drop], p((i + 1) / n)]), { c: '#ebe7dc' });
-    }
-  };
-  between([0.1, -0.13], [0.5, -0.2], 4, -0.13); between([0.5, -0.2], [1.0, -0.2], 4, -0.13); between([1.0, -0.19], [1.4, -0.06], 4, -0.1);
-  between([0.2, -0.42], [0.5, -0.55], 3, 0.12); between([0.5, -0.55], [0.95, -0.5], 4, 0.12); between([0.95, -0.49], [1.3, -0.29], 4, 0.1);
-  r.fill((c) => c.ellipse(0.62, 0.1, 0.14, 0.08, 0.2, 0, 7), { c: '#ebe7dc' });
-  r.fill((c) => c.arc(0.58, 0.1, 0.055, 0, 7), { c: '#1b1a1c' });
-}
 
 export const P40: Airframe = {
   key: 'p40', insignia: 'china', scale: 0.967, offset: V(0, 1.17, -3.35), body, post: POST, metal: [0, 1.7], girth: 1.2, flex: true,
@@ -82,12 +62,7 @@ export const P40: Airframe = {
   },
   low: {
     hull: [[0, 0x66724a], [1.7, 0x8c7753], [2.9, 0x66724a], [4.3, 0x8c7753], [5.7, 0x66724a], [7.0, 0x8c7753]], belly: 0xafb4b0,
-    art: [
-      { z: [0, 1.7], pts: JAW.map(([z, y]) => [z, y - 0.03]), color: 0xa3301f },
-      ...[0, 1, 2, 3].map((i) => ({ z: [0, 1.7] as [number, number], pts: [[0.12 + i * 0.3, -0.17 - (i % 3 ? 0.05 : 0)], [0.27 + i * 0.3, -0.34], [0.42 + i * 0.3, -0.19]] as [number, number][], color: 0xebe7dc })),
-      ...[0, 1, 2].map((i) => ({ z: [0, 1.7] as [number, number], pts: [[0.25 + i * 0.3, -0.52], [0.4 + i * 0.3, -0.36], [0.55 + i * 0.3, -0.54]] as [number, number][], color: 0xebe7dc })),
-      { z: [0, 1.7], pts: [[0.48, 0.05], [0.62, 0], [0.76, 0.08], [0.62, 0.15]], color: 0xebe7dc }, { z: [0, 1.7], pts: [[0.55, 0.04], [0.64, 0.04], [0.64, 0.11], [0.55, 0.11]], color: 0x1b1a1c },
-    ],
+    art: sharkArt([0, 1.7]),
     wing: [0x6d794f, 0x8c7753], under: 0xafb4b0, tailplane: 0x6d794f, fin: 0x66724a, rudder: [0x6d794f],
   },
   fit: (b) => {

@@ -46,6 +46,8 @@ export interface WingSpec {
   trail: (x: number) => number;
   /** Slope of the dihedral. */
   rise?: number;
+  /** Extra height along the span, for a wing that is cranked in front view. */
+  bend?: (x: number) => number;
   thick: number; camber: number;
   aileron?: { x0: number; x1: number; chord: number };
   spars: number[];
@@ -91,8 +93,8 @@ export interface Airframe {
   guns?: { x: number; y: number; z: number };
   /** Extra muzzle-flash positions, for guns modelled in `fit`. */
   muzzles?: THREE.Vector3[];
-  /** Two wooden blades unless `blades` asks for a metal propeller; `x` gives one each side. */
-  prop?: { radius: number; z: number; x?: number; y?: number; rotary?: number; blades?: number; tip?: number };
+  /** Two wooden blades unless `blades` asks for a metal propeller; `x` gives one each side, `outer` a second pair. */
+  prop?: { radius: number; z: number; x?: number; y?: number; outer?: { x: number; y: number; z: number }; rotary?: number; blades?: number; tip?: number };
   side?: SideMark;
   rudderMark?: SideMark;
   insignia: Insignia;
@@ -156,7 +158,7 @@ export interface Builder {
 
 const zLE = (w: WingSpec) => (x: number) => w.le + w.lead(x);
 const zTE = (w: WingSpec) => (x: number) => w.le + w.trail(x);
-const yAt = (w: WingSpec) => (x: number) => w.y + x * (w.rise ?? 0);
+const yAt = (w: WingSpec) => (x: number) => w.y + x * (w.rise ?? 0) + (w.bend?.(x) ?? 0);
 
 /** Wavy camouflage bands crossing the u axis; `lean` slants them. */
 export function bands(r: Region, colors: string[], width: number, lean: number, rough = 0.66): void {
@@ -318,17 +320,19 @@ function paint(d: Airframe, tier: Tier, k: number, holes: Cut[]) {
   for (const r of podSides) { P.pod!(r); finish(r, true); }
 
   const T = d.tail;
-  const tail = new Sheet(S(T ? 1024 : 64), S(T ? 512 : 64));
+  const tail = new Sheet(S(T ? 1024 : 64), S(T ? 1024 : 64));
   const flat = { a0: 0, a1: 1, b0: 0, b1: 1 };
   const bv = T ? bounds(T.fin, T.rudder, T.keel) : flat, bh = T?.stab || T?.elev ? bounds(T.stab, T.elev) : flat;
-  const vert = tail.region(0, 0, 0.5, 1, { u0: bv.a0, u1: bv.a1, v0: bv.b0, v1: bv.b1 });
-  const horiz = tail.region(0.5, 0, 0.5, 1, { u0: 0, u1: bh.a1, v0: -bh.b1, v1: -bh.b0 });
-  if (T) { P.vert(vert); P.horiz(horiz); }
-  for (const r of [vert, horiz]) if (worn) r.mottle([[0.4, 0.28]]);
+  // Each face of the fin has its own paint, so lettering reads the right way round on both.
+  const vert = tail.region(0, 0, 0.5, 0.5, { u0: bv.a0, u1: bv.a1, v0: bv.b0, v1: bv.b1 });
+  const vertStar = tail.region(0, 0.5, 0.5, 0.5, { u0: bv.a1, u1: bv.a0, v0: bv.b0, v1: bv.b1 });
+  const horiz = tail.region(0.5, 0, 0.5, 0.5, { u0: 0, u1: bh.a1, v0: -bh.b1, v1: -bh.b0 });
+  if (T) { P.vert(vert); P.vert(vertStar); P.horiz(horiz); }
+  for (const r of [vert, vertStar, horiz]) if (worn) r.mottle([[0.4, 0.28]]);
   if (T && !d.flex) horiz.ribTapes([0.25, 0.5, 0.75, 1, 1.25], -bh.b1, -bh.b0, P.tape[0], 0.022);
-  if (T && d.flex) for (const y of [bv.b0 + (bv.b1 - bv.b0) * 0.4, bv.b0 + (bv.b1 - bv.b0) * 0.65]) panels(vert, [], [y]);
+  if (T && d.flex) for (const y of [bv.b0 + (bv.b1 - bv.b0) * 0.4, bv.b0 + (bv.b1 - bv.b0) * 0.65]) for (const r of [vert, vertStar]) panels(r, [], [y]);
   const q = d.rudderMark;
-  if (q) insignia(vert, q.kind ?? d.insignia, q.z, q.y, q.r);
+  if (q) for (const r of [vert, vertStar]) insignia(r, q.kind ?? d.insignia, q.z, q.y, q.r);
 
   const metalMat = metal.material({ relief: 1.3, env: 0.7 });
   metalMat.side = THREE.DoubleSide; // the inside of the cowl shows
@@ -337,7 +341,7 @@ function paint(d: Airframe, tier: Tier, k: number, holes: Cut[]) {
   };
   wings.forEach((w, i) => w.forEach((h, n) => { set[`wing${i}${n}`] = h.s.material({ relief, env: d.flex ? 0.4 : 0.3 }); }));
   if (pods) set.pod = pods.material({ relief, env: 0.4 });
-  return { set, uv: { wings, port, star, plate, vert, horiz, podSides } };
+  return { set, uv: { wings, port, star, plate, vert, vertStar, horiz, podSides } };
 }
 
 // ---------------------------------------------------------------- smooth build
@@ -357,9 +361,11 @@ function frame(d: Airframe): { group: THREE.Group; a: THREE.Group; props: THREE.
   a.position.copy(d.offset);
   group.add(a);
   const p = d.prop;
-  const props = !p ? [] : (p.x ? [-p.x, p.x] : [0]).map((x) => {
+  const spots = !p ? [] : (p.x ? [-p.x, p.x] : [0]).map((x) => V(x, p.y ?? 0, p.z));
+  if (p?.outer) for (const s of [-1, 1]) spots.push(V(s * p.outer.x, p.outer.y, p.outer.z));
+  const props = spots.map((at) => {
     const g = new THREE.Group();
-    g.position.set(x, p.y ?? 0, p.z);
+    g.position.copy(at);
     a.add(g);
     return g;
   });
@@ -627,7 +633,7 @@ function buildSmooth(d: Airframe, tier: Tier): PlaneModel {
     a.add(part(box(0.012, 0.2, 0.04), steel, side * 0.3, T.y, T.hingeZ));
     rig.push([V(side * d.cockpit.width, T.y, zc + 0.9), V(side * 0.3, T.y + 0.1, T.hingeZ)]);
   }
-  const uvV = (z: number, y: number) => R.vert.uv(z, y);
+  const uvV = (z: number, y: number, side: Side) => (side < 0 ? R.vert : R.vertStar).uv(z, y);
   for (const x of T.twin ? [-T.twin, T.twin] : [0]) {
     const hR = V(0, T.rudderY, T.post ?? d.post);
     for (const outline of [T.fin, T.keel]) if (outline) {
@@ -650,7 +656,7 @@ function buildSmooth(d: Airframe, tier: Tier): PlaneModel {
   mergeStatics(a);
   const flaps = (n: 0 | 1) => wings.flatMap((w) => w[n].aileron ?? []);
   return {
-    group, prop: props[0] ?? new THREE.Object3D(), prop2: props[1], propDiscs: discs, elevators, rudders, muzzles, flames, gear,
+    group, prop: props[0] ?? new THREE.Object3D(), prop2: props[1], propsOuter: props.slice(2), propDiscs: discs, elevators, rudders, muzzles, flames, gear,
     aileronsL: flaps(0), aileronsR: flaps(1), wingHalves: d.flex ? wings[0].map((w) => w.group) : undefined,
   };
 }
@@ -892,7 +898,7 @@ function buildLow(d: Airframe): PlaneModel {
   for (const h of halves) { mergeStatics(h[-1]); mergeStatics(h[1]); }
   mergeStatics(a);
   return {
-    group, prop: props[0] ?? new THREE.Object3D(), prop2: props[1], elevators, rudders, muzzles, flames, gear,
+    group, prop: props[0] ?? new THREE.Object3D(), prop2: props[1], propsOuter: props.slice(2), elevators, rudders, muzzles, flames, gear,
     aileronsL: flaps[-1], aileronsR: flaps[1], wingHalves: d.flex ? [halves[0][-1], halves[0][1]] : undefined,
   };
 }

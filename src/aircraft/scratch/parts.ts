@@ -105,3 +105,38 @@ export function seams(r: Region, us: number[], vs: number[]): void {
   for (const u of us) r.line((c) => { c.moveTo(u, v0); c.lineTo(u, v1); }, 0.045, ink);
   for (const v of vs) r.line((c) => { c.moveTo(u0, v); c.lineTo(u1, v); }, 0.045, ink);
 }
+
+/** Grinning jaw, in (z, height above the waist): red gullet, white teeth, and an eye. */
+const JAW: [number, number][] = [[0.06, -0.12], [0.45, -0.2], [0.95, -0.2], [1.45, -0.04], [1.3, -0.3], [0.95, -0.5], [0.5, -0.56], [0.16, -0.4]];
+
+/** Shark mouth on the nose, `k` times the Tomahawk's and moved aft by `z` and up by `v`. */
+export function shark(r: Region, k = 1, z = 0, v = 0): void {
+  type P = [number, number];
+  const at = ([a, b]: P): P => [z + a * k, v + b * k];
+  const shape = (pts: P[]) => (c: CanvasRenderingContext2D) => { pts.forEach((p) => c.lineTo(...at(p))); c.closePath(); };
+  r.line(shape(JAW), 0.05 * k, { c: '#1b1a1c' });
+  r.fill(shape(JAW), { c: '#9c2c22', r: 0.5 });
+  const between = (a: P, b: P, n: number, drop: number) => {
+    for (let i = 0; i < n; i++) {
+      const p = (t: number): P => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+      const m = p((i + 0.5) / n);
+      r.fill(shape([p(i / n), [m[0], m[1] + drop], p((i + 1) / n)]), { c: '#ebe7dc' });
+    }
+  };
+  between([0.1, -0.13], [0.5, -0.2], 4, -0.13); between([0.5, -0.2], [1.0, -0.2], 4, -0.13); between([1.0, -0.19], [1.4, -0.06], 4, -0.1);
+  between([0.2, -0.42], [0.5, -0.55], 3, 0.12); between([0.5, -0.55], [0.95, -0.5], 4, 0.12); between([0.95, -0.49], [1.3, -0.29], 4, 0.1);
+  const [ex, ey] = at([0.62, 0.1]);
+  r.fill((c) => c.ellipse(ex, ey, 0.14 * k, 0.08 * k, 0.2, 0, 7), { c: '#ebe7dc' });
+  r.fill((c) => c.arc(ex - 0.04 * k, ey, 0.055 * k, 0, 7), { c: '#1b1a1c' });
+}
+
+/** The same mouth for the low-poly style, on the flank facet that spans `bay`. */
+export function sharkArt(bay: [number, number], k = 1, z = 0, v = 0): { z: [number, number]; pts: [number, number][]; color: number }[] {
+  const art = (color: number, pts: [number, number][]) => ({ z: bay, pts: pts.map(([a, b]): [number, number] => [z + a * k, v + b * k]), color });
+  return [
+    art(0xa3301f, JAW.map(([a, b]) => [a, b - 0.03])),
+    ...[0, 1, 2, 3].map((i) => art(0xebe7dc, [[0.12 + i * 0.3, -0.17 - (i % 3 ? 0.05 : 0)], [0.27 + i * 0.3, -0.34], [0.42 + i * 0.3, -0.19]])),
+    ...[0, 1, 2].map((i) => art(0xebe7dc, [[0.25 + i * 0.3, -0.52], [0.4 + i * 0.3, -0.36], [0.55 + i * 0.3, -0.54]])),
+    art(0xebe7dc, [[0.48, 0.05], [0.62, 0], [0.76, 0.08], [0.62, 0.15]]), art(0x1b1a1c, [[0.55, 0.04], [0.64, 0.04], [0.64, 0.11], [0.55, 0.11]]),
+  ];
+}

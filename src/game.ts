@@ -3,7 +3,7 @@ import { AudioFx } from './audio';
 import { P } from './palette';
 import type { PlaneModel } from './aircraft/types';
 import {
-  makePlane, makeBlimp, ENEMY_FORMS, makeBuilding, makeAAGun, makeRunway, makeBomb, makeBullet,
+  makePlane, makeFoe, makeBlimp, ENEMY_FORMS, makeBuilding, makeAAGun, makeRunway, makeBomb, makeBullet,
   makeCloud, makeBirdFlock, makeRubble, makeFactory, makeTank, makeDepot,
   makeRiver, makeRoad, makeCar, makeBridge, makeBrokenBridge, makeShip, makeLightning,
   makeCottage, makeChurch, makeCastle, makeHill, makeRollingHill, makeWindmill, makeCanyon, makeLake,
@@ -14,11 +14,14 @@ import {
   riverXAt, RIVER_LEN,
   type AAGunModel, type RiverParams, type PlaneShape,
 } from './models';
-import { PLANE_MAP, DEFAULT_PLANE, JET_VOICES, type PlaneType } from './planes';
+import { PLANE_MAP, DEFAULT_PLANE, JET_VOICES, foeOf, type Foe, type PlaneType } from './planes';
 
 export type { PlaneType };
 
 type EnemyKind = 'bi' | 'mono' | 'tri' | 'blimp' | 'balloon' | 'bomber';
+
+/** How far ahead of the nose a cannon's rounds meet the ground. */
+const STRAFE_RANGE = 115;
 
 const ENEMY_INFO: Record<EnemyKind, {
   hp: number; score: number; hitR: number;
@@ -31,6 +34,14 @@ const ENEMY_INFO: Record<EnemyKind, {
   blimp:   { hp: 7, score: 300, hitR: 10,  shape: 'blimp',   body: 0, wing: 0 },
   balloon: { hp: 4, score: 250, hitR: 6,   shape: 'balloon', body: 0, wing: 0 },
   bomber:  { hp: 5, score: 350, hitR: 7,   shape: 'bomber',  body: 0, wing: 0 },
+};
+
+/** Fighters met by the later hangar types, faster than the old archetypes. */
+const FOES: Record<Foe, { hp: number; score: number; speed: number; aces: string[] }> = {
+  zero:    { hp: 2, score: 130, speed: 45, aces: ['KURO TAKA', 'AKAI TORA', 'RED LOTUS', 'KAZE', 'RAIJIN'] },
+  corsair: { hp: 3, score: 140, speed: 45, aces: ['TEXAS RED', 'IRON DUKE', 'LUCKY MCCOY', 'HOLLYWOOD', 'THE KID'] },
+  mig15:   { hp: 2, score: 160, speed: 58, aces: ['CASEY JONES', 'HONCHO', 'KRASNY OREL', 'VOLK', 'BURAN'] },
+  f86:     { hp: 2, score: 160, speed: 58, aces: ['YALU KID', 'DUKE', 'SILVER FOX', 'BIG TEX', 'LADY LUCK'] },
 };
 
 const ACE_NAMES = ['VON RICHTER', 'DER FALKE', 'HIMMELWOLF', 'ROTER BARON', 'EISENHAND'];
@@ -223,6 +234,8 @@ interface Bullet {
   mesh: THREE.Mesh;
   vel: THREE.Vector3;
   hostile: boolean;
+  /** Cannon round aimed at the ground. */
+  strafe?: boolean;
   dieAt: number;
 }
 
@@ -422,7 +435,7 @@ export class Game {
   private dropPlane(o: THREE.Object3D): void {
     this.scene.remove(o);
     o.traverse((m) => {
-      if (m instanceof THREE.Mesh) m.geometry.dispose();
+      if (m instanceof THREE.Mesh && !m.geometry.userData.shared) m.geometry.dispose();
     });
   }
 
@@ -730,7 +743,7 @@ export class Game {
     this.bombsLeft = this.maxBombs;
     this.gunHeat = 0;
     this.overheated = false;
-    this.lives = 3;
+    this.lives = PLANE_MAP[this.planeType].lives ?? 3;
     this.score = 0;
     this.invulnUntil = 0;
     this.nextEnemyAt = this.now + 2500;
@@ -772,21 +785,36 @@ export class Game {
 
   /** Build each enemy airframe once up front so its skins are cached before the first spawn. */
   private warmModels(): void {
+    const foe = this.foe;
+    if (foe) {
+      makeFoe(foe);
+      makeFoe(foe, true);
+    }
     const tmp: THREE.Group[] = [];
-    for (const k of ['mono', 'bi', 'tri'] as const) {
+    if (!foe) for (const k of ['mono', 'bi', 'tri'] as const) {
       const info = ENEMY_INFO[k];
       tmp.push(makePlane(ENEMY_FORMS[info.shape as PlaneShape], info.body, info.wing, 0xeed8d4).group);
     }
-    tmp.push(
+    if (!foe) tmp.push(
       makePlane(ENEMY_FORMS.bi, 0x8c4a45, 0xc47a6e, 0xeed8d4).group,
       makePlane(ENEMY_FORMS.tri, 0x8c1f1f, 0x1f1f22, 0xeed8d4).group,
-      makeEnemyBomber().group,
     );
+    tmp.push(makeEnemyBomber().group);
     for (const g of tmp) {
       g.traverse((o) => {
         if (o instanceof THREE.Mesh) o.geometry.dispose();
       });
     }
+  }
+
+  /** The enemy's fighter of the player's own time, if it has one. */
+  private get foe(): Foe | null {
+    return foeOf(PLANE_MAP[this.planeType]);
+  }
+
+  /** An enemy escort or parked fighter. */
+  private makeEscort(): PlaneModel {
+    return this.foe ? makeFoe(this.foe) : makePlane(ENEMY_FORMS.bi, 0x8c4a45, 0xc47a6e, 0xeed8d4, 'enemy-bi');
   }
 
   /** Current ground-scroll speed; the world slows while rolling down a runway. */
@@ -831,6 +859,7 @@ export class Game {
 
     this.playerProp.rotation.z += (30 + 20 * this.speedFactor) * dt;
     if (this.playerProp2) this.playerProp2.rotation.z -= (30 + 20 * this.speedFactor) * dt; // counter-rotating
+    for (const q of this.airframe.propsOuter ?? []) q.rotation.z = this.playerProp.rotation.z;
 
     this.speedFactor = THREE.MathUtils.damp(
       this.speedFactor,
@@ -979,7 +1008,8 @@ export class Game {
     // Guns build heat with every shot; overheating locks them until they cool.
     this.gunHeat = Math.max(0, this.gunHeat - 22 * dt);
     if (this.overheated && this.gunHeat <= 55) this.overheated = false;
-    if (this.keys.has(' ') && this.now > this.nextGunAt && !this.overheated) {
+    const fired = this.keys.has(' ') && this.now > this.nextGunAt && !this.overheated;
+    if (fired) {
       this.nextGunAt = this.now + stats.gunMs;
       // Tuned so every airframe gets ~30 continuous shots before overheating,
       // regardless of its fire rate (cooling runs during the burst).
@@ -1003,6 +1033,12 @@ export class Game {
           false,
         );
       }
+    }
+    if (fired && stats.cannon) {
+      // Aimed at the ground a fixed way ahead, whatever the height.
+      const from = new THREE.Vector3(p.x, p.y - 0.4, p.z - 5), t = STRAFE_RANGE / 230;
+      this.spawnBullet(from, new THREE.Vector3((Math.random() - 0.5) * 6, -from.y / t, -230), false);
+      this.bullets[this.bullets.length - 1].strafe = true;
     }
     if (this.keys.has('b') && this.now > this.nextBombAt && this.alt > 3 && this.bombsLeft >= 1) {
       this.nextBombAt = this.now + 320; // quick stick drops — hold B to walk bombs across a target
@@ -1217,7 +1253,8 @@ export class Game {
     const roll = Math.random();
     const kind: EnemyKind =
       roll < 0.36 ? 'bi' : roll < 0.53 ? 'mono' : roll < 0.7 ? 'tri' : roll < 0.84 ? 'blimp' : 'balloon';
-    const info = ENEMY_INFO[kind];
+    const foe = kind === 'blimp' || kind === 'balloon' ? null : this.foe;
+    const info = { ...ENEMY_INFO[kind], ...(foe && FOES[foe]) };
 
     // Deeper into the sortie, some fighters come from behind and overtake you.
     const fromBehind =
@@ -1227,6 +1264,7 @@ export class Game {
     const parts = dressEnemy(
       kind === 'blimp' ? makeBlimp() :
       kind === 'balloon' ? makeBalloon() :
+      foe ? makeFoe(foe) :
       makePlane(ENEMY_FORMS[info.shape as PlaneShape], info.body, info.wing, 0xeed8d4, `enemy-${kind}`),
     );
     const { group, prop } = parts;
@@ -1247,6 +1285,7 @@ export class Game {
     const speed =
       kind === 'blimp' ? 8 + Math.random() * 8 :
       kind === 'balloon' ? 0 :
+      foe ? FOES[foe].speed + Math.random() * 35 :
       kind === 'mono' ? 55 + Math.random() * 30 :
       kind === 'tri' ? 30 + Math.random() * 30 :
       35 + Math.random() * 40;
@@ -1411,11 +1450,11 @@ export class Game {
       fireAt: this.now + 2000,
     });
     for (const side of [-1, 1]) {
-      const esc = dressEnemy(makePlane(ENEMY_FORMS.bi, 0x8c4a45, 0xc47a6e, 0xeed8d4, 'enemy-bi'));
+      const esc = dressEnemy(this.makeEscort());
       esc.group.rotation.y = Math.PI;
       esc.group.position.set(cx + side * 13, alt + 2, -470);
       this.scene.add(esc.group);
-      const bi = ENEMY_INFO.bi;
+      const bi = { ...ENEMY_INFO.bi, ...(this.foe && FOES[this.foe]) };
       this.enemies.push({
         group: esc.group, prop: esc.prop, parts: esc, kind: 'bi', mode: 'attack', alt: alt + 2,
         speed: 26 + Math.random() * 8, wobble: Math.random() * 6,
@@ -1428,8 +1467,9 @@ export class Game {
 
   /** A named enemy ace: tough, fast, aggressive. */
   private spawnAce(): void {
-    const name = ACE_NAMES[Math.floor(Math.random() * ACE_NAMES.length)];
-    const model = dressEnemy(makePlane(ENEMY_FORMS.tri, 0x8c1f1f, 0x1f1f22, 0xeed8d4, 'enemy-ace'));
+    const foe = this.foe, names = foe ? FOES[foe].aces : ACE_NAMES;
+    const name = names[Math.floor(Math.random() * names.length)];
+    const model = dressEnemy(foe ? makeFoe(foe, true) : makePlane(ENEMY_FORMS.tri, 0x8c1f1f, 0x1f1f22, 0xeed8d4, 'enemy-ace'));
     model.group.rotation.y = Math.PI;
     const alt = 10 + Math.random() * 20;
     model.group.position.set(this.nearX(26), alt, -480);
@@ -1460,9 +1500,10 @@ export class Game {
     push(makeControlTower(), 'tower', -6, 48);
     const parkedCount = 2 + Math.floor(Math.random() * 2);
     for (let i = 0; i < parkedCount; i++) {
-      const parked = makePlane(ENEMY_FORMS.bi, 0x8c4a45, 0xc47a6e, 0xeed8d4, 'enemy-bi');
+      const parked = this.makeEscort();
       if (parked.gear) parked.gear.visible = true;
       for (const d of parked.propDiscs ?? []) d.visible = false;
+      for (const f of parked.flames ?? []) f.visible = false;
       const plane = parked.group;
       plane.rotation.y = Math.random() * Math.PI * 2;
       push(plane, 'parked', 6 + Math.random() * 6, 60 + i * 14);
@@ -1924,6 +1965,10 @@ export class Game {
 
       let dead = this.now > b.dieAt || pos.z < -520 || pos.z > 130 || Math.abs(pos.x) > LATERAL_RANGE + 250;
 
+      if (!dead && b.strafe && pos.y <= 0.6) {
+        this.strafe(pos);
+        dead = true;
+      }
       if (!dead && b.hostile) {
         if (this.now > this.invulnUntil && pos.distanceTo(p) < 2.6) {
           this.playerHit(false);
@@ -1981,6 +2026,21 @@ export class Game {
         this.bombs.splice(i, 1);
       }
     }
+  }
+
+  /** A cannon round strikes the ground: two finish a tank or gun, and one pass leaves a building burning. */
+  private strafe(at: THREE.Vector3): void {
+    for (const o of this.groundObjs) {
+      if (o.kind === 'runway' || isLane(o.kind) || o.dead) continue;
+      const pos = o.group.position, full = GROUND_STATS[o.kind];
+      if (Math.hypot(pos.x - at.x, pos.z - at.z) >= full.radius * 0.45) continue;
+      o.hp -= 0.5;
+      this.explode(at.clone().setY(1.5), 3, 2.5);
+      if (o.hp <= 0) this.destroyGroundObj(o);
+      else if (o.hp <= full.hp * 0.5) this.damageGroundObj(o);
+      return;
+    }
+    this.spawnSmoke(at.clone().setY(-0.5), 0.35); // a kick of dust
   }
 
   private detonate(at: THREE.Vector3): void {

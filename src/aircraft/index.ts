@@ -1,9 +1,10 @@
 import { makePlaneClassic, makeEnemyBomberClassic } from './classic';
 import { makePlaneDetailed, makeEnemyBomberDetailed } from './detailed';
-import { SCRATCH } from './scratch';
+import * as THREE from 'three';
+import { ACES, SCRATCH } from './scratch';
 import { clearSkinCache, setSkinCaching } from './skins';
 import { upgradeToRealModel, rememberFit } from './gltf';
-import type { PlaneForm, PlaneModel, PlaneShape, PlaneStyle } from './types';
+import type { Airframe, PlaneForm, PlaneModel, PlaneShape, PlaneStyle } from './types';
 
 export type { PlaneForm, PlaneModel, PlaneShape, PlaneStyle, Nation, WingSpec } from './types';
 export { setSkinCaching, clearSkinCache };
@@ -32,6 +33,7 @@ export function setPlaneStyle(s: PlaneStyle): void {
   style = s;
   localStorage.setItem(STYLE_KEY, s);
   clearSkinCache();
+  prototypes.clear();
 }
 
 /**
@@ -61,6 +63,41 @@ export function makeEnemyBomber(override?: PlaneStyle): PlaneModel {
     upgradeToRealModel('enemy-bomber', model);
   }
   return model;
+}
+
+const prototypes = new Map<string, PlaneModel>();
+
+/**
+ * A hangar type flown by the enemy. These carry far more detail than the plain
+ * enemy archetypes, so each is built once and copied: copies share geometry,
+ * which is marked so that nobody disposes of it with one aircraft.
+ */
+export function makeFoe(id: Airframe, ace = false): PlaneModel {
+  const key = ace ? `${id}-ace` : id;
+  let first = prototypes.get(key);
+  if (!first) {
+    first = ((ace && ACES[id]) || SCRATCH[id])(style);
+    first.group.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.userData.shared = true; });
+    prototypes.set(key, first);
+  }
+  return copyModel(first);
+}
+
+function copyModel(m: PlaneModel): PlaneModel {
+  const group = m.group.clone();
+  const from: THREE.Object3D[] = [], to: THREE.Object3D[] = [];
+  m.group.traverse((o) => { from.push(o); });
+  group.traverse((o) => { to.push(o); });
+  const twin = new Map(from.map((o, i) => [o, to[i]]));
+  // clone() flattens userData to JSON, which would spoil the hinge quaternions kept there.
+  from.forEach((o, i) => { to[i].userData = { ...o.userData }; });
+  const one = <T extends THREE.Object3D>(o: T): T => (twin.get(o) as T | undefined) ?? o;
+  const all = <T extends THREE.Object3D>(list?: T[]): T[] | undefined => list?.map(one);
+  return {
+    group, prop: one(m.prop), prop2: m.prop2 && one(m.prop2), propsOuter: all(m.propsOuter), propDiscs: all(m.propDiscs),
+    aileronsL: all(m.aileronsL), aileronsR: all(m.aileronsR), elevators: all(m.elevators), rudders: all(m.rudders),
+    gear: m.gear && one(m.gear), flames: all(m.flames), muzzles: all(m.muzzles), wingHalves: all(m.wingHalves), warp: all(m.warp),
+  };
 }
 
 /** Enemy archetype geometry: generic mono/bi/tri forms for the red air force. */
