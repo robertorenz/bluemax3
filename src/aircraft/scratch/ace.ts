@@ -24,9 +24,11 @@ export function aced(d: Airframe): Airframe {
     paint: {
       ...d.paint, tape: ['#27272b', '#27272b'], top: black, under: black, vert: red, horiz: black, metal: red,
       flank: (r) => { red(r); panels(r, seams, [-0.2]); },
+      pod: d.paint.pod && red,
     },
     low: {
       ...d.low, hull: d.low.hull.map(([z], i): [number, number] => [z, i % 2 ? DEEP : RED]), belly: undefined, art: undefined,
+      pod: d.low.pod?.map(([z], i): [number, number] => [z, i % 2 ? DEEP : RED]),
       wing: [BLACK], under: BLACK, tailplane: BLACK, fin: RED, rudder: [DEEP],
     },
     fit: (b) => d.fit(recolour(b)),

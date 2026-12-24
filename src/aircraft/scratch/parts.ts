@@ -140,3 +140,27 @@ export function sharkArt(bay: [number, number], k = 1, z = 0, v = 0): { z: [numb
     art(0xebe7dc, [[0.48, 0.05], [0.62, 0], [0.76, 0.08], [0.62, 0.15]]), art(0x1b1a1c, [[0.55, 0.04], [0.64, 0.04], [0.64, 0.11], [0.55, 0.11]]),
   ];
 }
+
+/** Air-cooled engine out on a wing: cowl, cylinders and tapering nacelle, its front ring at z. `k` scales a 1.4 m cowl. */
+export function radialPod(b: Builder, x: number, y: number, z: number, k: number, skin: Role, ringRole: Role = skin): void {
+  const ring = (dz: number, r: number, drop = 0) => ({ z: z + dz * k, w: r * k, top: y + (r - drop) * k, mid: y - (drop / 2) * k, bot: y - r * k, kt: 2, kb: 2 });
+  b.fairing([ring(0, 0.6), ring(0.22, 0.69), ring(1.0, 0.71), ring(1.12, 0.64), ring(2.6, 0.6), ring(4.4, 0.42, 0.1), ring(5.6, 0.08, 0.1)], skin, x);
+  b.rod(0.62 * k, 0.1 * k, ringRole, 'z', x, y, z + 0.03 * k, 0.58 * k);
+  b.rod(0.53 * k, 0.03, 'inside', 'z', x, y, z - 0.02 * k);
+  for (let i = 0; i < 9; i++) { // cylinders behind the propeller
+    const a = (i * Math.PI * 2) / 9;
+    b.rod(0.1 * k, 0.05 * k, 'cylinder', 'z', x + 0.35 * k * Math.cos(a), y + 0.35 * k * Math.sin(a), z - 0.04 * k);
+  }
+  b.blob(0.19 * k, 0.19 * k, 0.24 * k, 'steel', x, y, z - 0.08 * k);
+}
+
+/** Merlin nacelle with its chin radiator and exhaust stubs, the spinner's back plate at z. */
+export function merlinPod(b: Builder, x: number, y: number, z: number, len: number, skin: Role, tail = 0.1): void {
+  const n = (f: number, w: number, top: number, bot: number) => ({ z: z + f, w, top: y + top, mid: y, bot: y - bot, kt: 2.2, kb: 2.4 });
+  b.fairing([n(0, 0.36, 0.36, 0.42), n(0.35, 0.42, 0.42, 0.7), n(1.5, 0.47, 0.48, 0.78), n(len * 0.55, 0.46, 0.46, 0.68), n(len * 0.8, 0.32, 0.3, 0.44), n(len, 0.05, 0.05, tail)], skin, x);
+  b.box(0.56, 0.3, 0.03, 'inside', x, y - 0.5, z + 0.16);
+  for (const q of [-1, 1]) {
+    for (let i = 0; i < 6; i++) b.strut(V(x + q * 0.4, y + 0.18, z + 0.45 + i * 0.19), V(x + q * 0.52, y + 0.15, z + 0.57 + i * 0.19), 0.035, 0x4a3c32, 1.4);
+    b.flame(x + q * 0.54, y + 0.15, z + 1.65, 0.45, 0.055);
+  }
+}

@@ -96,7 +96,7 @@ function copyModel(m: PlaneModel): PlaneModel {
   return {
     group, prop: one(m.prop), prop2: m.prop2 && one(m.prop2), propsOuter: all(m.propsOuter), propDiscs: all(m.propDiscs),
     aileronsL: all(m.aileronsL), aileronsR: all(m.aileronsR), elevators: all(m.elevators), rudders: all(m.rudders),
-    gear: m.gear && one(m.gear), flames: all(m.flames), muzzles: all(m.muzzles), wingHalves: all(m.wingHalves), warp: all(m.warp),
+    gear: m.gear && one(m.gear), flames: all(m.flames), swivels: all(m.swivels), muzzles: all(m.muzzles), wingHalves: all(m.wingHalves), warp: all(m.warp),
   };
 }
 

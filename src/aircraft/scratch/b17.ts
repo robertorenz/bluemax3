@@ -1,6 +1,6 @@
 import { type Airframe } from './assemble';
 import { V, ribsAt, sections } from './kit';
-import { pane, seams, tapered } from './parts';
+import { pane, radialPod, seams, tapered } from './parts';
 
 /**
  * Boeing B-17G Flying Fortress (1943): 31.6 m span, 22.7 m long. Four turbo-
@@ -110,15 +110,7 @@ export const B17: Airframe = {
       b.on(s);
       for (const x of [IN, OUT]) {
         const y = wingY(x) + 0.1, z = noseOf(x);
-        const ring = (dz: number, r: number, drop = 0) => ({ z: z + dz, w: r, top: y + r - drop, mid: y - drop / 2, bot: y - r, kt: 2, kb: 2 });
-        b.fairing([ring(0, 0.6), ring(0.22, 0.69), ring(1.0, 0.71), ring(1.12, 0.64), ring(2.6, 0.6), ring(4.4, 0.42, 0.1), ring(5.6, 0.08, 0.1)], silver, s * x);
-        b.rod(0.62, 0.1, shade, 'z', s * x, y, z + 0.03, 0.58);
-        b.rod(0.53, 0.03, 'inside', 'z', s * x, y, z - 0.02);
-        for (let i = 0; i < 9; i++) { // cylinders behind the propeller
-          const a = (i * Math.PI * 2) / 9;
-          b.rod(0.1, 0.05, 'cylinder', 'z', s * x + 0.35 * Math.cos(a), y + 0.35 * Math.sin(a), z - 0.04);
-        }
-        b.blob(0.19, 0.19, 0.24, 'steel', s * x, y, z - 0.08);
+        radialPod(b, s * x, y, z, 1, silver, shade);
         b.rod(0.25, 0.08, 'copper', 'y', s * x, y - 0.62, z + 3.5); // turbo-supercharger
         b.flame(s * x + 0.2, y - 0.66, z + 3.6, 0.8, 0.09);
       }

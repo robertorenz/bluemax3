@@ -83,7 +83,7 @@ export interface Airframe {
    * `cant` leans twin fins outward and `rake` sweeps the rudder hinge aft (radians). With no `stab`
    * the whole tailplane moves; with neither, the fins do all the work.
    */
-  tail?: { hingeZ: number; y: number; stab?: Pt[]; elev?: Pt[]; fin?: Pt[]; keel?: Pt[]; rudder: Pt[]; rudderY: number; post?: number; twin?: number; cant?: number; rake?: number; /** Plate thickness, for large aircraft. */ thick?: number };
+  tail?: { hingeZ: number; y: number; stab?: Pt[]; elev?: Pt[]; fin?: Pt[]; keel?: Pt[]; rudder: Pt[]; rudderY: number; post?: number; twin?: number; cant?: number; rake?: number; /** Slope of a tailplane that angles down (radians). */ droop?: number; /** Plate thickness, for large aircraft. */ thick?: number };
   /** Nacelles or booms, one each side. */
   pod?: { at: SectionFn; z0: number; z1: number; x: number; girth: number };
   gear?: { y: number; z: number; track: number; r: number; legs: [THREE.Vector3, THREE.Vector3]; leg: Role; cover: number };
@@ -147,6 +147,8 @@ export interface Builder {
   /** Exhaust flame streaming aft, and a jet pipe's glow. */
   flame: (x: number, y: number, z: number, len: number, wide: number) => void;
   glow: (x: number, y: number, z: number, r: number) => void;
+  /** Whatever `draw` adds goes on a nozzle that turns about (x, y, z), its new origin. */
+  swivel: (x: number, y: number, z: number, draw: () => void) => void;
   /** Flat polygons on the starboard side, mirrored to port; each is turned to face outward. */
   facets: (polygons: THREE.Vector3[][], role: Role) => void;
   /** Flat plate facing forward. */
@@ -405,6 +407,24 @@ function alignRudder(pivot: THREE.Object3D, skin: THREE.Object3D, x: number, can
   skin.rotation.x = -rake;
 }
 
+/** Angle a tailplane half down from the root. */
+function droop<T extends THREE.Object3D>(o: T, side: Side, by = 0): T {
+  if (!by) return o;
+  o.quaternion.setFromAxisAngle(V(0, 0, 1), -side * by);
+  o.userData.base = o.quaternion.clone();
+  return o;
+}
+
+/** Draw a swivelling nozzle in its own group, and return that group. */
+function swivelGroup(parent: THREE.Object3D, x: number, y: number, z: number, draw: (g: THREE.Group) => void): THREE.Group {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  parent.add(g);
+  draw(g);
+  mergeStatics(g);
+  return g;
+}
+
 /** Canopy framing: a hoop over each frame station, with rails along the sills, shoulders and crown. */
 function hoops(d: Airframe, seg: number, sides: number): THREE.BufferGeometry[] {
   const c = d.canopy!;
@@ -450,7 +470,7 @@ function buildSmooth(d: Airframe, tier: Tier): PlaneModel {
   });
   const R = layouts.get(M.skin)!;
   const { group, a, props } = frame(d);
-  const flames: THREE.Object3D[] = [];
+  const flames: THREE.Object3D[] = [], swivels: THREE.Object3D[] = [];
   let into: THREE.Object3D = a;
   const steel = mats.steel(), gunM = mats.gun(), leather = mats.leather();
   const rig: [THREE.Vector3, THREE.Vector3][] = [];
@@ -524,9 +544,10 @@ function buildSmooth(d: Airframe, tier: Tier): PlaneModel {
     flame: (x, y, z, len, wide) => {
       const f = jet(x, y, z, len, wide);
       flames.push(f);
-      a.add(f);
+      into.add(f);
     },
     glow: (x, y, z, r) => a.add(part(new THREE.CircleGeometry(r, 20), mats.glow(), x, y, z)),
+    swivel: (x, y, z, draw) => swivels.push(swivelGroup(a, x, y, z, (g) => { into = g; draw(); into = a; })),
     turned: (profile, role, gap = 0, parent = a) => {
       const g = new THREE.LatheGeometry(profile.map(([r, z]) => new THREE.Vector2(r, z)), 56, gap, Math.PI * 2 - gap * 2);
       g.rotateX(Math.PI / 2); // the gap now sits at the bottom
@@ -625,7 +646,7 @@ function buildSmooth(d: Airframe, tier: Tier): PlaneModel {
       a.add(stab);
     }
     if (T.elev) {
-      const e = hinged(tailPlate(flip(T.elev), 'h', T.thick ?? (T.stab ? 0.04 : 0.09), hE, uv, M.tail), hE);
+      const e = droop(hinged(tailPlate(flip(T.elev), 'h', T.thick ?? (T.stab ? 0.04 : 0.09), hE, uv, M.tail), hE), side, T.droop);
       a.add(e);
       elevators.push(e);
     }
@@ -656,7 +677,7 @@ function buildSmooth(d: Airframe, tier: Tier): PlaneModel {
   mergeStatics(a);
   const flaps = (n: 0 | 1) => wings.flatMap((w) => w[n].aileron ?? []);
   return {
-    group, prop: props[0] ?? new THREE.Object3D(), prop2: props[1], propsOuter: props.slice(2), propDiscs: discs, elevators, rudders, muzzles, flames, gear,
+    group, prop: props[0] ?? new THREE.Object3D(), prop2: props[1], propsOuter: props.slice(2), propDiscs: discs, elevators, rudders, muzzles, flames, swivels, gear,
     aileronsL: flaps(0), aileronsR: flaps(1), wingHalves: d.flex ? wings[0].map((w) => w.group) : undefined,
   };
 }
@@ -677,7 +698,7 @@ function buildLow(d: Airframe): PlaneModel {
   const c = low.palette();
   const col = (role: Role) => c(typeof role === 'number' ? role : NAMED[role]);
   const { group, a, props } = frame(d);
-  const flames: THREE.Object3D[] = [];
+  const flames: THREE.Object3D[] = [], swivels: THREE.Object3D[] = [];
   let into: THREE.Object3D = a;
   const L = d.low;
   const rig: [THREE.Vector3, THREE.Vector3][] = [];
@@ -795,9 +816,10 @@ function buildLow(d: Airframe): PlaneModel {
     flame: (x, y, z, len, wide) => {
       const f = jet(x, y, z, len, wide);
       flames.push(f);
-      a.add(f);
+      into.add(f);
     },
     glow: (x, y, z, r) => a.add(part(new THREE.CircleGeometry(r, 10), mats.glow(), x, y, z)),
+    swivel: (x, y, z, draw) => swivels.push(swivelGroup(a, x, y, z, (g) => { into = g; draw(); into = a; })),
     turned: (profile, role, gap = 0, parent = a) => {
       // Every other point is enough for a faceted ring.
       const p = profile.length > 5 ? profile.filter((_, i) => i % 2 === 0 || i === profile.length - 1) : profile;
@@ -854,14 +876,15 @@ function buildLow(d: Airframe): PlaneModel {
   const T = d.tail, elevators: THREE.Object3D[] = [], rudders: THREE.Object3D[] = [];
   if (T) {
   const hE = V(0, T.y, T.hingeZ);
-  for (const flip of [(p: Pt[]) => p, mirrorX]) {
+  for (const side of [1, -1] as const) {
+    const flip = (p: Pt[]) => (side > 0 ? p : mirrorX(p));
     if (T.stab) {
       const stab = stat(low.plate(flip(T.stab), 'h', 0.07, hE, c(L.tailplane)));
       stab.position.copy(hE);
       a.add(stab);
     }
     if (T.elev) {
-      const e = hinged(low.plate(flip(T.elev), 'h', T.thick ?? (T.stab ? 0.06 : 0.1), hE, c(L.tailplane)), hE);
+      const e = droop(hinged(low.plate(flip(T.elev), 'h', T.thick ?? (T.stab ? 0.06 : 0.1), hE, c(L.tailplane)), hE), side, T.droop);
       a.add(e);
       elevators.push(e);
     }
@@ -898,7 +921,7 @@ function buildLow(d: Airframe): PlaneModel {
   for (const h of halves) { mergeStatics(h[-1]); mergeStatics(h[1]); }
   mergeStatics(a);
   return {
-    group, prop: props[0] ?? new THREE.Object3D(), prop2: props[1], propsOuter: props.slice(2), elevators, rudders, muzzles, flames, gear,
+    group, prop: props[0] ?? new THREE.Object3D(), prop2: props[1], propsOuter: props.slice(2), elevators, rudders, muzzles, flames, swivels, gear,
     aileronsL: flaps[-1], aileronsR: flaps[1], wingHalves: d.flex ? [halves[0][-1], halves[0][1]] : undefined,
   };
 }

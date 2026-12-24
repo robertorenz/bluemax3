@@ -35,6 +35,18 @@ import { B17 } from './b17';
 import { F86 } from './f86';
 import { MIG15 } from './mig15';
 import { A10 } from './a10';
+import { STUKA } from './stuka';
+import { HE111 } from './he111';
+import { P47 } from './p47';
+import { MOSQUITO } from './mosquito';
+import { LANCASTER } from './lancaster';
+import { CATALINA } from './catalina';
+import { F4 } from './f4';
+import { MIG21 } from './mig21';
+import { HARRIER } from './harrier';
+import { F22 } from './f22';
+import { SU27 } from './su27';
+import { AC130 } from './ac130';
 import { aced } from './ace';
 
 /** Every scratch-built aircraft, in every style. */
@@ -73,6 +85,18 @@ export const SCRATCH: Record<Airframe, (style: Style) => PlaneModel> = {
   f86: (s) => assemble(F86, s),
   mig15: (s) => assemble(MIG15, s),
   a10: (s) => assemble(A10, s),
+  stuka: (s) => assemble(STUKA, s),
+  he111: (s) => assemble(HE111, s),
+  p47: (s) => assemble(P47, s),
+  mosquito: (s) => assemble(MOSQUITO, s),
+  lancaster: (s) => assemble(LANCASTER, s),
+  catalina: (s) => assemble(CATALINA, s),
+  f4: (s) => assemble(F4, s),
+  mig21: (s) => assemble(MIG21, s),
+  harrier: (s) => assemble(HARRIER, s),
+  f22: (s) => assemble(F22, s),
+  su27: (s) => assemble(SU27, s),
+  ac130: (s) => assemble(AC130, s),
 };
 
 /** The same fighters in an enemy ace's red and black. */
@@ -81,4 +105,9 @@ export const ACES: Partial<Record<Airframe, (style: Style) => PlaneModel>> = {
   corsair: (s) => assemble(aced(CORSAIR), s),
   f86: (s) => assemble(aced(F86), s),
   mig15: (s) => assemble(aced(MIG15), s),
+  bf109: (s) => assemble(aced(BF109), s),
+  mig21: (s) => assemble(aced(MIG21), s),
+  f4: (s) => assemble(aced(F4), s),
+  su27: (s) => assemble(aced(SU27), s),
+  f15: (s) => assemble(aced(F15), s),
 };

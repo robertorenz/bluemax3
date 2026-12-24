@@ -45,6 +45,8 @@ export class AudioFx {
   private jetBlastGain!: GainNode;
   private jetBurner!: GainNode;
   private jetWhine!: { osc: OscillatorNode; gain: GainNode; ratio: number; level: number }[];
+  private sirenGain!: GainNode;
+  private sirenOsc!: OscillatorNode[];
   private rainGain!: GainNode;
   private noise!: AudioBuffer;
   private muted = false;
@@ -95,6 +97,7 @@ export class AudioFx {
     this.engineOscB.start();
 
     this.buildJet(ctx);
+    this.buildSiren(ctx);
 
     // Rain: looped noise through a lowpass, silent until weather calls for it.
     const rainSrc = ctx.createBufferSource();
@@ -163,6 +166,33 @@ export class AudioFx {
       osc.start();
       return { osc, gain: g, ratio, level };
     });
+  }
+
+  /** Dive siren: two rough tones a fifth apart, silent until the dive. */
+  private buildSiren(ctx: AudioContext): void {
+    this.sirenGain = ctx.createGain();
+    this.sirenGain.gain.value = 0;
+    const body = ctx.createBiquadFilter();
+    body.type = 'bandpass';
+    body.frequency.value = 950;
+    body.Q.value = 0.7;
+    body.connect(this.sirenGain).connect(this.sfx);
+    this.sirenOsc = [1, 1.5].map((ratio) => {
+      const o = ctx.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.value = 300 * ratio;
+      o.connect(body);
+      o.start();
+      return o;
+    });
+  }
+
+  /** Wail of a dive siren: 0 is silent, 1 a full-speed dive. */
+  setSiren(dive: number): void {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.sirenOsc.forEach((o, i) => o.frequency.setTargetAtTime((300 + dive * 560) * (i ? 1.5 : 1), t, 0.12));
+    this.sirenGain.gain.setTargetAtTime(dive < 0.03 ? 0 : 0.05 + dive * 0.13, t, 0.1);
   }
 
   /** Choose the engine: a jet voice, or null for a propeller. Works before the audio has started. */

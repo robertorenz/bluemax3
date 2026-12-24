@@ -17,6 +17,16 @@ export interface PlaneDef {
   lives?: number;
   /** A tank-busting gun: every burst also rakes the ground ahead. */
   cannon?: boolean;
+  /** Dive sirens on the undercarriage. */
+  siren?: boolean;
+  /** Swivelling nozzles: it can set down on any open ground. */
+  hover?: boolean;
+  /** A flying boat: it can set down on the sea, lakes and rivers. */
+  floats?: boolean;
+  /** Few bombs, but each is a ten-ton one. */
+  giant?: boolean;
+  /** Its guns point out of the port side, and it circles what it shoots at. */
+  broadside?: boolean;
   body: number;
   wing: number;
   detail: number;
@@ -117,16 +127,28 @@ export const PLANES: PlaneDef[] = [
       wingsDetailed: [{ y: 0.5, span: 11.4, chord: 2.7, planform: 'elliptical', thick: 0.12 }] },
     steer: 60, climb: 17, dive: 22, bombs: 30, gunMs: 105,
     body: 0x4a5d43, wing: 0x6f7f5a, detail: 0xb8c4cc, xp: 30000 },
+  { id: 'catalina', label: 'PBY Catalina', year: 1936, desc: 'Flying boat: sets down on the sea, lakes and rivers to refuel',
+    form: { airframe: 'catalina', fuselage: 'slim', nose: 'radial', nation: 'us', era: 'ww2', gear: 'retract', wings: [] },
+    steer: 43, climb: 12.5, dive: 17, bombs: 34, gunMs: 130, floats: true,
+    body: 0xc5cacc, wing: 0xe5ae2b, detail: 0xb8352a, xp: 33000 },
   { id: 'bf109', label: 'Bf 109 E', year: 1939, desc: 'Ruthless diving attacker',
     form: { airframe: 'bf109', fuselage: 'slim', nose: 'spinner', canopy: 'closed', nation: 'de', dihedral: 0.07, exhaust: true,
       era: 'ww2', livery: 'splinter', tail: 'angular', gear: 'retract', blades: 3,
       wings: [{ y: 0.5, span: 9.8, chord: 2.1, planform: 'taper', taper: 0.55 }] },
     steer: 58, climb: 16, dive: 23, bombs: 28, gunMs: 110,
     body: 0x5a6470, wing: 0x828c98, detail: 0x3a424c, xp: 36000 },
+  { id: 'he111', label: 'He 111', year: 1939, desc: 'Glass-nosed medium bomber with 50 bombs',
+    form: { airframe: 'he111', fuselage: 'slim', nose: 'spinner', nation: 'de', era: 'ww2', gear: 'retract', wings: [] },
+    steer: 44, climb: 13, dive: 18, bombs: 50, gunMs: 125,
+    body: 0x64775d, wing: 0x82917a, detail: 0xdfb22f, xp: 38000 },
   { id: 'zero', label: 'A6M Zero', year: 1940, desc: 'Out-turns its rivals, but carries no armour: 2 lives',
     form: { airframe: 'zero', fuselage: 'slim', nose: 'radial', era: 'ww2', gear: 'retract', wings: [] },
     steer: 70, climb: 18, dive: 19, bombs: 20, gunMs: 110, lives: 2,
     body: 0xc3c7b2, wing: 0xb7bba6, detail: 0x24262b, xp: 40000 },
+  { id: 'stuka', label: 'Ju 87 Stuka', year: 1938, desc: 'Dives steeper than anything else in the war, siren wailing',
+    form: { airframe: 'stuka', fuselage: 'slim', nose: 'spinner', nation: 'de', era: 'ww2', gear: 'retract', wings: [] },
+    steer: 50, climb: 14, dive: 29, bombs: 38, gunMs: 125, siren: true,
+    body: 0x61775a, wing: 0x7a8c6e, detail: 0xe0b32e, xp: 41500 },
   { id: 'p40', label: 'P-40 Flying Tiger', year: 1941, desc: 'Shark mouth, heavy bomb load',
     form: { airframe: 'p40', fuselage: 'deep', nose: 'chin', mouth: true, canopy: 'closed', nation: 'us', dihedral: 0.07, exhaust: true,
       era: 'ww2', livery: 'olive', tail: 'square', gear: 'retract', blades: 3,
@@ -148,15 +170,27 @@ export const PLANES: PlaneDef[] = [
     form: { airframe: 'corsair', fuselage: 'slim', nose: 'radial', nation: 'us', era: 'ww2', gear: 'retract', wings: [] },
     steer: 61, climb: 18, dive: 26, bombs: 38, gunMs: 92,
     body: 0x35558a, wing: 0x2e4a78, detail: 0xc9a227, xp: 52000 },
+  { id: 'p47', label: 'P-47 Thunderbolt', year: 1942, desc: 'Eight guns and a hide like a tank: 4 lives',
+    form: { airframe: 'p47', fuselage: 'slim', nose: 'radial', nation: 'us', era: 'ww2', gear: 'retract', wings: [] },
+    steer: 57, climb: 15.5, dive: 27, bombs: 40, gunMs: 72, lives: 4,
+    body: 0xb9bfc4, wing: 0xaab1b6, detail: 0xa92f25, xp: 53500 },
   { id: 'tbf', label: 'TBF Avenger', year: 1942, desc: 'Navy torpedo bomber: 46 bombs, built like a tank',
     form: { airframe: 'tbf', fuselage: 'tbf', nose: 'radial', nation: 'us', era: 'ww2', livery: 'navy', tail: 'rounded', finScale: 1.4, gear: 'retract', blades: 3, wings: [],
       wingsDetailed: [{ y: 1.0, span: 15.4, chord: 2.9, planform: 'taper', taper: 0.5, thick: 0.15, dihedral: 0.1 }] },
     steer: 44, climb: 13, dive: 19, bombs: 46, gunMs: 135,
     body: 0x3d5166, wing: 0x51677e, detail: 0x8fa3b5, xp: 55000 },
+  { id: 'mosquito', label: 'DH Mosquito', year: 1942, desc: 'The Wooden Wonder: a bomber that handles like a fighter',
+    form: { airframe: 'mosquito', fuselage: 'slim', nose: 'spinner', nation: 'uk', era: 'ww2', gear: 'retract', wings: [] },
+    steer: 63, climb: 17, dive: 25, bombs: 44, gunMs: 82,
+    body: 0x657a5a, wing: 0x8b959d, detail: 0xb2c3bc, xp: 56500 },
   { id: 'b17', label: 'B-17 Flying Fortress', year: 1943, desc: 'Four engines, 60 bombs, guns all round: 4 lives',
     form: { airframe: 'b17', fuselage: 'slim', nose: 'radial', nation: 'us', era: 'ww2', gear: 'retract', wings: [] },
     steer: 41, climb: 12.5, dive: 17, bombs: 60, gunMs: 72, lives: 4,
     body: 0xc3c9cd, wing: 0xb3babf, detail: 0xa92f25, xp: 58000 },
+  { id: 'lancaster', label: 'Avro Lancaster', year: 1942, desc: 'Only 8 bombs, but each is a ten-ton Grand Slam: 4 lives',
+    form: { airframe: 'lancaster', fuselage: 'slim', nose: 'spinner', nation: 'uk', era: 'ww2', gear: 'retract', wings: [] },
+    steer: 40, climb: 12, dive: 17, bombs: 8, gunMs: 95, lives: 4, giant: true,
+    body: 0x64775a, wing: 0x907a57, detail: 0x30333a, xp: 60000 },
   { id: 'me262', label: 'Me 262 Schwalbe', year: 1944, desc: 'The first jet — nothing else comes close',
     form: { airframe: 'me262', fuselage: 'me262', nose: 'spinner', nation: 'de', era: 'ww2', livery: 'rlmlate', tail: 'angular', finScale: 1.3, gear: 'retract', wings: [],
       wingsDetailed: [{ y: 0.45, span: 12.6, chord: 2.4, planform: 'taper', taper: 0.45, sweep: 0.3, thick: 0.11 }] },
@@ -174,6 +208,14 @@ export const PLANES: PlaneDef[] = [
     form: { airframe: 'mig15', fuselage: 'slim', nose: 'spinner', nation: 'ussr', era: 'ww2', gear: 'retract', wings: [] },
     steer: 66, climb: 20, dive: 25, bombs: 24, gunMs: 95,
     body: 0xbcc4c9, wing: 0xaab2b8, detail: 0xb02c22, xp: 76000 },
+  { id: 'f4', label: 'F-4 Phantom II', year: 1960, desc: 'Big, smoky and brutal: 48 bombs at twice the speed of sound',
+    form: { airframe: 'f4', fuselage: 'slim', nose: 'spinner', nation: 'us', era: 'ww2', gear: 'retract', wings: [] },
+    steer: 62, climb: 19, dive: 28, bombs: 48, gunMs: 92,
+    body: 0xaeb6b9, wing: 0x9fa8ac, detail: 0xb22f25, xp: 78000 },
+  { id: 'mig21', label: 'MiG-21', year: 1959, desc: 'Tiny delta dart: quick on the turn, light on bombs',
+    form: { airframe: 'mig21', fuselage: 'slim', nose: 'spinner', nation: 'ussr', era: 'ww2', gear: 'retract', wings: [] },
+    steer: 70, climb: 20.5, dive: 27, bombs: 22, gunMs: 95,
+    body: 0xbac3c9, wing: 0xa8b1b8, detail: 0x3f7a5b, xp: 79000 },
   { id: 'f14', label: 'F-14 Tomcat', year: 1974, desc: 'Swing-wing fleet defender, black tails',
     form: { airframe: 'f14', fuselage: 'slim', nose: 'spinner', nation: 'us', era: 'ww2', gear: 'retract', wings: [] },
     steer: 64, climb: 18, dive: 27, bombs: 38, gunMs: 85,
@@ -186,10 +228,18 @@ export const PLANES: PlaneDef[] = [
     form: { airframe: 'f15', fuselage: 'slim', nose: 'spinner', nation: 'us', era: 'ww2', gear: 'retract', wings: [] },
     steer: 66, climb: 21, dive: 28, bombs: 36, gunMs: 80,
     body: 0x77828c, wing: 0x6c7781, detail: 0x3a424c, xp: 90000 },
-  { id: 'f16', label: 'F-16 Fighting Falcon', year: 1978, desc: 'The Viper: tightest turn in the hangar',
+  { id: 'harrier', label: 'AV-8B Harrier', year: 1985, desc: 'Lands anywhere: dive over open ground and it hovers down',
+    form: { airframe: 'harrier', fuselage: 'slim', nose: 'spinner', nation: 'us', era: 'ww2', gear: 'retract', wings: [] },
+    steer: 63, climb: 17, dive: 25, bombs: 38, gunMs: 88, hover: true,
+    body: 0x828d95, wing: 0x76818a, detail: 0x222428, xp: 95000 },
+  { id: 'f16', label: 'F-16 Fighting Falcon', year: 1978, desc: 'The Viper: only a Raptor turns tighter',
     form: { airframe: 'f16', fuselage: 'slim', nose: 'spinner', nation: 'us', era: 'ww2', gear: 'retract', wings: [] },
     steer: 72, climb: 19, dive: 27, bombs: 34, gunMs: 75,
     body: 0x6b747c, wing: 0x5b646c, detail: 0x3a424c, xp: 100000 },
+  { id: 'su27', label: 'Su-27 Flanker', year: 1985, desc: 'The Eagle\'s great rival, in splinter blue',
+    form: { airframe: 'su27', fuselage: 'slim', nose: 'spinner', nation: 'ussr', era: 'ww2', gear: 'retract', wings: [] },
+    steer: 71, climb: 20.5, dive: 28, bombs: 36, gunMs: 80,
+    body: 0xacc7d5, wing: 0x7fa4be, detail: 0xb02c22, xp: 106000 },
   { id: 'f18', label: 'F/A-18 Hornet', year: 1983, desc: 'Carrier strike fighter: nimble with a heavy load',
     form: { airframe: 'f18', fuselage: 'slim', nose: 'spinner', nation: 'us', era: 'ww2', gear: 'retract', wings: [] },
     steer: 69, climb: 18.5, dive: 26, bombs: 44, gunMs: 78,
@@ -198,6 +248,10 @@ export const PLANES: PlaneDef[] = [
     form: { airframe: 'f117', fuselage: 'slim', nose: 'spinner', nation: 'us', era: 'ww2', gear: 'retract', wings: [] },
     steer: 60, climb: 16, dive: 24, bombs: 50, gunMs: 105,
     body: 0x25282c, wing: 0x202327, detail: 0x3a424c, xp: 125000 },
+  { id: 'ac130', label: 'AC-130 Spectre', year: 1972, desc: 'Hold fire and it circles the target, guns blazing from its side: 4 lives',
+    form: { airframe: 'ac130', fuselage: 'slim', nose: 'spinner', nation: 'us', era: 'ww2', gear: 'retract', wings: [] },
+    steer: 42, climb: 13, dive: 17, bombs: 40, gunMs: 210, lives: 4, broadside: true,
+    body: 0x7b868e, wing: 0x6d7880, detail: 0x343b41, xp: 140000 },
   { id: 'sr71', label: 'SR-71 Blackbird', year: 1966, desc: 'Mach 3 spyplane: the fastest climb and dive of all',
     form: { airframe: 'sr71', fuselage: 'slim', nose: 'spinner', nation: 'us', era: 'ww2', gear: 'retract', wings: [] },
     steer: 58, climb: 23, dive: 30, bombs: 30, gunMs: 85,
@@ -210,6 +264,10 @@ export const PLANES: PlaneDef[] = [
     form: { airframe: 'b2', fuselage: 'slim', nose: 'spinner', nation: 'us', era: 'ww2', gear: 'retract', wings: [] },
     steer: 58, climb: 17, dive: 24, bombs: 64, gunMs: 100,
     body: 0x5d6771, wing: 0x545e68, detail: 0x48515a, xp: 200000 },
+  { id: 'f22', label: 'F-22 Raptor', year: 2005, desc: 'Stealth fighter: the sharpest turn of all, and the last word',
+    form: { airframe: 'f22', fuselage: 'slim', nose: 'spinner', nation: 'us', era: 'ww2', gear: 'retract', wings: [] },
+    steer: 75, climb: 22, dive: 29.5, bombs: 38, gunMs: 68,
+    body: 0x7b8790, wing: 0x5a656e, detail: 0xa9b3b9, xp: 225000 },
 ];
 
 export const PLANE_MAP: Record<string, PlaneDef> =
@@ -223,11 +281,16 @@ export const JET_VOICES: Partial<Record<PlaneType, JetVoice>> = {
   ho229: { whine: 1950, hiss: 0.7, roar: 0.7, burner: 0 },
   f86: { whine: 2300, hiss: 0.8, roar: 0.9, burner: 0 },
   mig15: { whine: 1900, hiss: 0.75, roar: 0.95, burner: 0 }, // one big centrifugal turbojet
+  f4: { whine: 2500, hiss: 1.1, roar: 1.3, burner: 1.1 }, // two howling J79s
+  mig21: { whine: 2200, hiss: 0.95, roar: 1.05, burner: 0.9 },
+  harrier: { whine: 3000, hiss: 1.15, roar: 0.95, burner: 0 }, // one big fan, no afterburner
   a10: { whine: 4300, hiss: 0.8, roar: 0.5, burner: 0 }, // small fans: a hollow, high whistle
   f14: { whine: 2900, hiss: 1, roar: 1.1, burner: 1 },
   f15: { whine: 3200, hiss: 1.05, roar: 1.1, burner: 1 },
   f16: { whine: 3500, hiss: 1, roar: 0.95, burner: 0.9 },
   f18: { whine: 3800, hiss: 1.05, roar: 0.95, burner: 0.9 },
+  su27: { whine: 3000, hiss: 1.1, roar: 1.2, burner: 1 },
+  f22: { whine: 3400, hiss: 1, roar: 1.15, burner: 1 },
   f117: { whine: 2600, hiss: 0.6, roar: 0.6, burner: 0 }, // shrouded exhausts, no afterburner
   sr71: { whine: 2400, hiss: 1.1, roar: 1.3, burner: 1.2 },
   b52: { whine: 1700, hiss: 0.9, roar: 1.3, burner: 0 }, // eight big fans: a deep rumble
@@ -235,11 +298,23 @@ export const JET_VOICES: Partial<Record<PlaneType, JetVoice>> = {
 };
 
 /** What the enemy flies against a hangar type; `null` is the old mixed bag of biplanes, triplanes and monoplanes. */
-export type Foe = 'zero' | 'corsair' | 'mig15' | 'f86';
-const AXIS = ['bf109', 'zero', 'me262', 'ho229'];
+export type Foe = 'zero' | 'bf109' | 'corsair' | 'mig15' | 'f86' | 'mig21' | 'f4' | 'su27' | 'f15';
+const RIVALS: Partial<Record<PlaneType, Foe>> = { mig15: 'f86', mig21: 'f4', su27: 'f15' };
+const AXIS = ['bf109', 'stuka', 'he111', 'zero', 'me262', 'ho229'];
+/** Types that fought over Europe rather than the Pacific. */
+const EUROPE = ['gladiator', 'i16', 'spitfire', 'p38', 'p51', 'p47', 'mosquito', 'b17', 'lancaster'];
 export function foeOf(def: PlaneDef): Foe | null {
-  if (def.id === 'mig15') return 'f86';
+  if (RIVALS[def.id]) return RIVALS[def.id]!;
   if (AXIS.includes(def.id)) return 'corsair';
-  if (def.form.airframe === 'aa1' || def.year < 1930) return null; // the trainer meets only the easy ones
-  return def.year < 1947 ? 'zero' : 'mig15';
+  if (EUROPE.includes(def.id)) return 'bf109';
+  if (def.id === 'aa1' || def.year < 1930) return null; // the trainer meets only the easy ones
+  return def.year < 1947 ? 'zero' : def.year < 1958 ? 'mig15' : def.year < 1973 ? 'mig21' : 'su27';
+}
+
+/** The heavy bomber that comes with them; `null` is the old generic one. */
+export type Bomber = 'he111' | 'b17' | 'b52';
+export function bomberOf(foe: Foe | null): Bomber | null {
+  if (foe === 'bf109') return 'he111';
+  if (foe === 'corsair' || foe === 'f86') return 'b17';
+  return foe === 'f4' || foe === 'f15' ? 'b52' : null;
 }

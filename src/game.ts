@@ -14,7 +14,7 @@ import {
   riverXAt, RIVER_LEN,
   type AAGunModel, type RiverParams, type PlaneShape,
 } from './models';
-import { PLANE_MAP, DEFAULT_PLANE, JET_VOICES, foeOf, type Foe, type PlaneType } from './planes';
+import { PLANE_MAP, DEFAULT_PLANE, JET_VOICES, bomberOf, foeOf, type Foe, type PlaneDef, type PlaneType } from './planes';
 
 export type { PlaneType };
 
@@ -41,6 +41,11 @@ const FOES: Record<Foe, { hp: number; score: number; speed: number; aces: string
   zero:    { hp: 2, score: 130, speed: 45, aces: ['KURO TAKA', 'AKAI TORA', 'RED LOTUS', 'KAZE', 'RAIJIN'] },
   corsair: { hp: 3, score: 140, speed: 45, aces: ['TEXAS RED', 'IRON DUKE', 'LUCKY MCCOY', 'HOLLYWOOD', 'THE KID'] },
   mig15:   { hp: 2, score: 160, speed: 58, aces: ['CASEY JONES', 'HONCHO', 'KRASNY OREL', 'VOLK', 'BURAN'] },
+  bf109:   { hp: 2, score: 140, speed: 46, aces: ['GELBE VIER', 'DER FUCHS', 'ROTE DREI', 'NACHTIGALL', 'KAPITAN WOLFF'] },
+  mig21:   { hp: 2, score: 180, speed: 62, aces: ['DRAGON', 'SON TINH', 'RED THIRTEEN', 'LIGHTNING', 'NIGHT TIGER'] },
+  f4:      { hp: 3, score: 180, speed: 60, aces: ['SHOWTIME', 'SMOKEY', 'OLD NICK', 'RHINO', 'STEEL TIGER'] },
+  su27:    { hp: 3, score: 200, speed: 64, aces: ['ZHURAVL', 'KRASNY VOLK', 'GROZA', 'BERKUT', 'SIBIRYAK'] },
+  f15:     { hp: 3, score: 200, speed: 64, aces: ['MUSTANG SALLY', 'GRIM', 'TALON', 'DEALER', 'RAMBLER'] },
   f86:     { hp: 2, score: 160, speed: 58, aces: ['YALU KID', 'DUKE', 'SILVER FOX', 'BIG TEX', 'LADY LUCK'] },
 };
 
@@ -125,6 +130,9 @@ const PLAYER_Z = -48;     // plane sits well ahead of the camera so bomb impacts
 const MAX_ALT = 38;
 const MIN_SAFE_ALT = 0.6; // below this off-runway = crash
 const GRAVITY = 25;
+const SET_DOWN = 20;      // ground covered while a hovering plane or flying boat comes to rest
+const ORBIT_R = 34;       // the gunship's circle around its target, and how high it flies it
+const ORBIT_ALT = 24;
 
 interface AirEnemy {
   group: THREE.Group;
@@ -234,13 +242,16 @@ interface Bullet {
   mesh: THREE.Mesh;
   vel: THREE.Vector3;
   hostile: boolean;
-  /** Cannon round aimed at the ground. */
-  strafe?: boolean;
+  /** A round aimed at the ground: the damage it does there. */
+  strafe?: number;
+  /** Howitzer shell: bursts like a bomb. */
+  shell?: boolean;
   dieAt: number;
 }
 
 interface Bomb {
   mesh: THREE.Group;
+  giant?: boolean;
   vy: number;
   vz: number;
 }
@@ -281,6 +292,18 @@ export class Game {
   private maxBombs = 30;
   private mode: 'flying' | 'landing' | 'takeoff' = 'flying';
   private speedFactor = 1;
+  /** Down, or on the way down, away from a runway: hovering over open ground, or afloat. */
+  private pad: 'hover' | 'water' | null = null;
+  /** How quickly the ground comes to rest under it, per second. */
+  private padBrake = 3;
+  private nozzles = 0;
+  private nextPuffAt = 0;
+  private nextNoRoomAt = 0;
+  private siren = 0;
+  /** Gunship: the target being circled, how long the trigger has been held, and the heading. */
+  private orbit: GroundObj | null = null;
+  private held = 0;
+  private yaw = 0;
   private cameraRoll = 0;
   private activeRunway: GroundObj | null = null;
 
@@ -659,6 +682,7 @@ export class Game {
 
   private togglePhoto(): void {
     this.photo = !this.photo;
+    this.audio.setSiren(0);
     document.getElementById('hud')?.classList.toggle('hidden', this.photo);
     document.getElementById('objective')?.classList.toggle('hidden', this.photo);
     document.getElementById('touch')?.classList.add('hidden');
@@ -777,6 +801,9 @@ export class Game {
     this.mode = 'flying';
     this.speedFactor = 1;
     this.activeRunway = null;
+    this.pad = null;
+    this.orbit = null;
+    this.held = this.yaw = this.siren = 0;
     this.audio.init();
     this.audio.startMusic();
     this.warmModels();
@@ -799,7 +826,9 @@ export class Game {
       makePlane(ENEMY_FORMS.bi, 0x8c4a45, 0xc47a6e, 0xeed8d4).group,
       makePlane(ENEMY_FORMS.tri, 0x8c1f1f, 0x1f1f22, 0xeed8d4).group,
     );
-    tmp.push(makeEnemyBomber().group);
+    const heavy = bomberOf(foe);
+    if (heavy) makeFoe(heavy);
+    else tmp.push(makeEnemyBomber().group);
     for (const g of tmp) {
       g.traverse((o) => {
         if (o instanceof THREE.Mesh) o.geometry.dispose();
@@ -810,6 +839,11 @@ export class Game {
   /** The enemy's fighter of the player's own time, if it has one. */
   private get foe(): Foe | null {
     return foeOf(PLANE_MAP[this.planeType]);
+  }
+
+  private makeBomber(): PlaneModel {
+    const heavy = bomberOf(this.foe);
+    return heavy ? makeFoe(heavy) : makeEnemyBomber();
   }
 
   /** An enemy escort or parked fighter. */
@@ -861,25 +895,25 @@ export class Game {
     if (this.playerProp2) this.playerProp2.rotation.z -= (30 + 20 * this.speedFactor) * dt; // counter-rotating
     for (const q of this.airframe.propsOuter ?? []) q.rotation.z = this.playerProp.rotation.z;
 
-    this.speedFactor = THREE.MathUtils.damp(
-      this.speedFactor,
-      this.mode === 'landing' ? 0.35 : 1,
-      2.5,
-      dt,
-    );
+    // A hovering plane rises clear before it moves off; the gunship holds its target in view while it circles.
+    const still = this.pad && (this.mode === 'landing' || (this.pad === 'hover' && this.alt < 5));
+    if (this.orbit) this.speedFactor = THREE.MathUtils.clamp((PLAYER_Z - this.orbit.group.position.z) / 40, 0, 1);
+    else this.speedFactor = THREE.MathUtils.damp(this.speedFactor, still ? 0 : this.mode === 'landing' ? 0.35 : 1, still ? this.padBrake : 2.5, dt);
+    if (still || this.orbit) this.delaySpawns(dt * 1000 * (1 - this.speedFactor));
 
     if (this.state === 'playing') {
       const throttle =
         this.keys.has('ArrowUp') ? 0.25 : this.keys.has('ArrowDown') ? -0.1 : 0;
       this.audio.setEngine(THREE.MathUtils.clamp(
-        0.4 * this.speedFactor + throttle + (this.alt / MAX_ALT) * 0.25 +
-          (this.mode === 'takeoff' ? 0.35 : 0),
+        0.4 * (this.orbit ? 1 : this.speedFactor) + throttle + (this.alt / MAX_ALT) * 0.25 +
+          (this.mode === 'takeoff' ? 0.35 : 0) + (this.pad === 'hover' ? 0.35 : 0),
         0.12,
         1,
       ));
     } else {
       this.audio.setEngine(this.state === 'over' ? 0 : 0.1);
     }
+    this.updateSiren(dt);
 
     if (this.state === 'playing') {
       if (this.now - this.lastHitAt > 180000) {
@@ -926,11 +960,20 @@ export class Game {
     }
     for (const w of a.warp ?? []) w.morphTargetInfluences![0] = (-(w.userData.side as number) * c.ail) / 0.45;
     // The nose lags the bank a little, like a real turn entry.
-    this.player.rotation.y = flying ? c.yaw : THREE.MathUtils.damp(this.player.rotation.y, 0, 6, dt);
-    const spin = Math.min(1, this.speedFactor);
+    this.player.rotation.y = flying ? c.yaw + this.yaw : THREE.MathUtils.damp(this.player.rotation.y, 0, 6, dt);
+    const spin = this.orbit ? 1 : THREE.MathUtils.clamp(this.speedFactor, 0.35, 1);
     for (const d of a.propDiscs ?? []) (d.material as THREE.MeshBasicMaterial).opacity = 0.5 * spin;
     flickerFlames(a);
-    if (a.gear) a.gear.visible = this.mode !== 'flying' || this.alt < 5;
+    if (a.gear) {
+      const p = this.player.position;
+      const low = this.mode !== 'flying' || this.alt < 5;
+      a.gear.visible = low && this.pad !== 'water' && !(this.def.floats && this.waterRun(p.x, p.z) > 0);
+    }
+    if (a.swivels?.length) {
+      const down = this.pad === 'hover' && (this.mode === 'landing' || this.alt < 8);
+      this.nozzles = THREE.MathUtils.damp(this.nozzles, down ? Math.PI / 2 : 0, 4, dt);
+      for (const s of a.swivels) s.rotation.x = this.nozzles;
+    }
     if (this.now > this.muzzleUntil) for (const m of a.muzzles ?? []) m.visible = false;
   }
 
@@ -939,13 +982,20 @@ export class Game {
 
     if (this.mode === 'landing') {
       // Rolling down the runway: wheels on, level attitude, tanks filling.
-      this.alt = 0.45;
+      if (this.pad === 'hover') this.alt = THREE.MathUtils.damp(this.alt, 0.45, 1.9, dt);
+      else if (this.pad === 'water') this.alt = THREE.MathUtils.damp(this.alt, -0.1 + Math.sin(this.now * 0.002) * 0.07, 6, dt);
+      else this.alt = 0.45;
+      if (this.pad) this.kickUp(this.pad);
       p.y = this.alt;
       this.player.rotation.z = THREE.MathUtils.lerp(this.player.rotation.z, 0, 0.15);
       this.player.rotation.x = THREE.MathUtils.lerp(this.player.rotation.x, 0, 0.15);
       const runwayEnding =
         !this.activeRunway || this.activeRunway.group.position.z > this.player.position.z + 18;
-      if (this.fuel >= 100 || runwayEnding) {
+      // Away from a runway it stays put until fully loaded, or until told to climb.
+      const leave = this.pad
+        ? this.keys.has('ArrowUp') || (this.fuel >= 100 && this.bombsLeft >= this.maxBombs)
+        : this.fuel >= 100 || runwayEnding;
+      if (leave) {
         this.mode = 'takeoff';
         this.hud.refuel.textContent = 'TAKING OFF';
       }
@@ -955,26 +1005,33 @@ export class Game {
     if (this.mode === 'takeoff') {
       this.alt += 10 * dt;
       p.y = this.alt;
-      this.player.rotation.x = THREE.MathUtils.lerp(this.player.rotation.x, 0.24, 0.1);
+      if (this.pad && this.alt < 6) this.kickUp(this.pad);
+      this.player.rotation.x = THREE.MathUtils.lerp(this.player.rotation.x, this.pad === 'hover' ? 0.05 : 0.24, 0.1);
       if (this.alt >= 12) {
         this.mode = 'flying';
         this.activeRunway = null;
+        this.pad = null;
       }
       return;
     }
 
-    const stats = PLANE_MAP[this.planeType] ?? PLANE_MAP[DEFAULT_PLANE];
+    const stats = this.def;
     let bank = 0;
     let pitch = 0;
 
-    if (this.keys.has('ArrowLeft')) {
+    if (stats.broadside) bank = this.flyGunship(dt);
+    if (this.orbit) {
+      // Flown by flyGunship until the trigger is released or the pilot steers away.
+    } else if (this.keys.has('ArrowLeft')) {
       p.x -= stats.steer * dt;
       bank = 0.42;
     } else if (this.keys.has('ArrowRight')) {
       p.x += stats.steer * dt;
       bank = -0.42;
     }
-    if (this.keys.has('ArrowUp')) {
+    if (this.orbit) {
+      this.alt = THREE.MathUtils.damp(this.alt, Math.max(this.alt, ORBIT_ALT), 1.6, dt);
+    } else if (this.keys.has('ArrowUp')) {
       this.alt = Math.min(MAX_ALT, this.alt + stats.climb * dt);
       pitch = 0.28; // nose up
     } else if (this.keys.has('ArrowDown')) {
@@ -982,13 +1039,16 @@ export class Game {
       pitch = -0.3; // nose down
     }
 
-    p.x = THREE.MathUtils.clamp(p.x, -LATERAL_RANGE, LATERAL_RANGE);
+    const reach = LATERAL_RANGE + (this.orbit ? ORBIT_R * 1.5 : 0);
+    p.x = THREE.MathUtils.clamp(p.x, -reach, reach);
     p.y = Math.max(0.2, this.alt);
     this.player.rotation.z = THREE.MathUtils.lerp(this.player.rotation.z, bank, 0.12);
     this.player.rotation.x = THREE.MathUtils.lerp(this.player.rotation.x, pitch, 0.12);
 
     // Flying into a structure is an immediate crash.
     this.checkStructureCollision();
+
+    if (this.setDown(stats)) return;
 
     // Ground contact: touching down on a runway starts the landing rollout;
     // anywhere else it's a crash.
@@ -1026,7 +1086,8 @@ export class Game {
         m.rotation.z = Math.random() * Math.PI;
         m.scale.setScalar(0.8 + Math.random() * 0.5);
       }
-      for (const gx of [-1.1, 1.1]) {
+      if (stats.broadside) this.fireBroadside(false);
+      else for (const gx of [-1.1, 1.1]) {
         this.spawnBullet(
           new THREE.Vector3(p.x + gx, p.y + 1.1, p.z - 3.2),
           new THREE.Vector3(0, 0, -230),
@@ -1038,17 +1099,14 @@ export class Game {
       // Aimed at the ground a fixed way ahead, whatever the height.
       const from = new THREE.Vector3(p.x, p.y - 0.4, p.z - 5), t = STRAFE_RANGE / 230;
       this.spawnBullet(from, new THREE.Vector3((Math.random() - 0.5) * 6, -from.y / t, -230), false);
-      this.bullets[this.bullets.length - 1].strafe = true;
+      this.bullets[this.bullets.length - 1].strafe = 0.5;
     }
     if (this.keys.has('b') && this.now > this.nextBombAt && this.alt > 3 && this.bombsLeft >= 1) {
-      this.nextBombAt = this.now + 320; // quick stick drops — hold B to walk bombs across a target
+      // Quick stick drops: hold B to walk bombs across a target.
+      this.nextBombAt = this.now + (stats.giant ? 1500 : stats.broadside ? 900 : 320);
       this.bombsLeft -= 1;
-      this.audio.bombWhistle(Math.sqrt((2 * Math.max(1, p.y)) / GRAVITY));
-      const bomb = makeBomb();
-      bomb.position.set(p.x, p.y - 0.8, p.z);
-      bomb.rotation.x = Math.PI / 2; // carried level, nose forward
-      this.bombs.push({ mesh: bomb, vy: 0, vz: 0 });
-      this.scene.add(bomb);
+      if (stats.broadside) this.fireBroadside(true);
+      else this.dropBomb(stats.giant);
     }
 
     // Damage blink.
@@ -1056,10 +1114,228 @@ export class Game {
       this.now > this.invulnUntil || Math.floor(this.now / 90) % 2 === 0;
   }
 
+  private dropBomb(giant?: boolean): void {
+    const p = this.player.position;
+    this.audio.bombWhistle(Math.sqrt((2 * Math.max(1, p.y)) / GRAVITY));
+    const bomb = makeBomb();
+    if (giant) bomb.scale.setScalar(2.6);
+    bomb.position.set(p.x, p.y - 0.8, p.z);
+    bomb.rotation.x = Math.PI / 2; // carried level, nose forward
+    this.bombs.push({ mesh: bomb, vy: 0, vz: 0, giant });
+    this.scene.add(bomb);
+  }
+
+  /** Data for the aircraft being flown. */
+  private get def(): PlaneDef {
+    return PLANE_MAP[this.planeType] ?? PLANE_MAP[DEFAULT_PLANE];
+  }
+
+  // ------------------------------------------------------------- special types
+
+  /** The Stuka's siren winds up as it dives. */
+  private updateSiren(dt: number): void {
+    const diving = !!this.def.siren && this.state === 'playing' && this.mode === 'flying' && this.keys.has('ArrowDown');
+    this.siren = THREE.MathUtils.damp(this.siren, diving ? 1 : 0, diving ? 2.2 : 5, dt);
+    this.audio.setSiren(this.siren);
+  }
+
+  /** Hold back everything due to appear on the ground while the ground itself stands still. */
+  private delaySpawns(ms: number): void {
+    this.nextGroundAt += ms;
+    this.nextRunwayAt += ms;
+    this.nextRiverAt += ms;
+    this.nextRoadAt += ms;
+    this.nextVillageAt += ms;
+    this.nextCastleAt += ms;
+    this.nextHillsAt += ms;
+    this.nextCanyonAt += ms;
+    this.nextLakeAt += ms;
+    this.nextRailAt += ms;
+    this.nextAirfieldAt += ms;
+    this.nextCoastAt += ms;
+  }
+
+  /** Start a landing away from a runway, if this aircraft can and there is room. */
+  private setDown(stats: PlaneDef): boolean {
+    const p = this.player.position;
+    const sinking = this.keys.has('ArrowDown') || this.fuel <= 0;
+    if (stats.hover && sinking && this.alt < 4.5) {
+      if ([0, SET_DOWN / 2, SET_DOWN].every((d) => this.openGround(p.x, p.z - d))) {
+        this.beginPad('hover', SET_DOWN);
+        for (const chunk of this.chunks) clearPlants(chunk, (x, z) => Math.hypot(x - p.x, z + chunk.position.z - p.z + SET_DOWN) < 9);
+        return true;
+      }
+      if (this.now > this.nextNoRoomAt && !this.nearRunway(p.x, p.z)) {
+        this.nextNoRoomAt = this.now + 4000;
+        this.showAlert('⚠ NO ROOM TO SET DOWN HERE');
+      }
+    }
+    if (stats.floats && this.alt <= MIN_SAFE_ALT) {
+      const run = this.waterRun(p.x, p.z);
+      if (run > 0) {
+        this.beginPad('water', run);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private beginPad(pad: 'hover' | 'water', run: number): void {
+    if (this.fuel < 10) this.emitAchv('dead-stick', 'Dead-Stick Landing', 500);
+    this.mode = 'landing';
+    this.pad = pad;
+    this.padBrake = this.scroll / run;
+    this.hud.refuel.textContent = 'REFUELING';
+    this.hud.refuel.classList.remove('hidden');
+  }
+
+  private nearRunway(x: number, z: number): boolean {
+    return this.groundObjs.some((o) => o.kind === 'runway' && Math.abs(o.group.position.x - x) < 14 && Math.abs(o.group.position.z - z) < 60);
+  }
+
+  /** True when nothing but fields lies around this spot. */
+  private openGround(x: number, z: number): boolean {
+    if (x < this.shoreAt(z) + 8 || this.nearRunway(x, z)) return false;
+    return this.groundObjs.every((o) => {
+      const at = o.group.position;
+      if (o.kind === 'runway') return true;
+      if (o.river) {
+        const rel = z - at.z;
+        return Math.abs(rel) > RIVER_LEN / 2 || Math.abs(x - at.x - riverXAt(o.river, rel)) > CLEARING[o.kind]![0] + 3;
+      }
+      const r = o.hillR ? Math.max(o.hillR, o.hillRz ?? 0) : STRUCT_HIT[o.kind]?.r ?? 16;
+      return Math.hypot(x - at.x, z - at.z) > r + 5;
+    });
+  }
+
+  /** Open water ahead of a flying boat touching down here; 0 when this is land, or something is in the way. */
+  private waterRun(x: number, z: number): number {
+    let run = 0;
+    if (x < this.shoreAt(z) - 4 && x < this.shoreAt(z - SET_DOWN) - 2) run = SET_DOWN;
+    for (const o of this.groundObjs) {
+      if (run) break;
+      const dx = x - o.group.position.x, dz = z - o.group.position.z;
+      if (o.kind === 'lake') {
+        const r = o.hillR! * 0.52; // well inside its uneven shore
+        if (Math.hypot(dx, dz) < r) run = THREE.MathUtils.clamp((dz + Math.sqrt(r * r - dx * dx)) * 0.65, 4, SET_DOWN);
+      } else if (o.kind === 'river' && o.river && Math.abs(dz) < RIVER_LEN / 2 - 90) {
+        if (Math.abs(dx - riverXAt(o.river, dz)) < RIVER_WIDTH / 2 - 1) run = 12;
+      }
+    }
+    if (!run) return 0;
+    const blocked = this.groundObjs.some((o) => {
+      const r = o.kind === 'bridge' ? 9 : STRUCT_HIT[o.kind]?.r ?? (o.kind === 'hill' ? o.hillR! : 0);
+      return r > 0 && Math.hypot(x - o.group.position.x, z - run - o.group.position.z) < r + 7;
+    });
+    return blocked ? 0 : run;
+  }
+
+  /** Dust blown out from under a hovering jet, or spray round a flying boat's hull. */
+  private kickUp(pad: 'hover' | 'water'): void {
+    if (this.now < this.nextPuffAt || (pad === 'water' && this.speedFactor < 0.08)) return;
+    this.nextPuffAt = this.now + 45;
+    const p = this.player.position, a = Math.random() * Math.PI * 2, light = 0.3 + 0.7 * this.dayness;
+    const puff = makeSmoke((pad === 'water' ? 0.95 : 0.62) * light);
+    if (pad === 'hover') puff.material.color.multiply(new THREE.Color(1, 0.9, 0.72));
+    puff.userData.size = pad === 'water' ? 1.3 : 1.9;
+    puff.scale.setScalar(0.01);
+    puff.position.set(p.x + Math.cos(a) * 2, 1.4, p.z + Math.sin(a) * 2);
+    const out = pad === 'water' ? 5 : 13, life = pad === 'water' ? 0.7 : 1.1;
+    this.particles.push({ mesh: puff, vel: new THREE.Vector3(Math.cos(a) * out, 1.2, Math.sin(a) * out), grav: 0, life, maxLife: life });
+    this.scene.add(puff);
+  }
+
+  /**
+   * Gunship: hold a trigger with something on the ground in reach and it flies a left-hand circle around
+   * it, port guns bearing, taking the next target when that one is gone. Returns the bank.
+   */
+  private flyGunship(dt: number): number {
+    const p = this.player.position;
+    const firing = (this.keys.has(' ') || this.keys.has('b')) && !this.keys.has('ArrowLeft') && !this.keys.has('ArrowRight');
+    this.held = firing ? this.held + dt : 0;
+    if (!firing) this.orbit = null;
+    else if (this.orbit ? this.orbit.dead || this.orbit.group.position.z > 10 : this.held > 0.3) this.orbit = this.groundTarget(this.orbit ? 110 : 170);
+
+    if (!this.orbit) {
+      if (this.yaw === 0) return 0;
+      // Roll out the short way, back to the usual heading and place on the screen.
+      this.yaw = Math.atan2(Math.sin(this.yaw), Math.cos(this.yaw));
+      p.x -= Math.sin(this.yaw) * 45 * dt;
+      const bank = -this.yaw * 0.3;
+      this.yaw = THREE.MathUtils.damp(this.yaw, 0, 2.6, dt);
+      p.z = THREE.MathUtils.damp(p.z, PLAYER_Z, 2, dt);
+      if (Math.abs(this.yaw) < 0.005 && Math.abs(p.z - PLAYER_Z) < 0.05) {
+        this.yaw = 0;
+        p.z = PLAYER_Z;
+      }
+      return THREE.MathUtils.clamp(bank, -0.5, 0.5);
+    }
+    const t = this.orbit.group.position;
+    const dx = p.x - t.x, dz = p.z - t.z;
+    // Heading along the circle here, turned inward when outside it and outward when inside.
+    const want = Math.atan2(-dz, dx) + THREE.MathUtils.clamp((Math.hypot(dx, dz) - ORBIT_R) / 22, -1.2, 1.2);
+    const turn = THREE.MathUtils.clamp(Math.atan2(Math.sin(want - this.yaw), Math.cos(want - this.yaw)) * 4, -1.9, 1.9);
+    this.yaw += turn * dt;
+    const v = 45 + (WORLD_SPEED - 45) * this.speedFactor;
+    p.x -= Math.sin(this.yaw) * v * dt;
+    p.z += (this.scroll - Math.cos(this.yaw) * v) * dt;
+    return turn * 0.28;
+  }
+
+  /** Nearest thing worth shooting on the ground, preferring the port side. */
+  private groundTarget(range: number): GroundObj | null {
+    const p = this.player.position;
+    let best: GroundObj | null = null, least = Infinity;
+    for (const o of this.groundObjs) {
+      if (o.dead || !GROUND_STATS[o.kind].score) continue;
+      const dx = o.group.position.x - p.x, dz = o.group.position.z - p.z;
+      const d = Math.hypot(dx, dz), port = (-Math.cos(this.yaw) * dx + Math.sin(this.yaw) * dz) / (d || 1);
+      if (d > range || o.group.position.z > 0 || Math.abs(o.group.position.x) > LATERAL_RANGE + 20) continue;
+      const cost = d + (port < -0.1 ? 45 : 0);
+      if (cost < least) [best, least] = [o, cost];
+    }
+    return best;
+  }
+
+  /** One round from the port guns, led onto the nearest fighter to that side or the target on the ground. */
+  private fireBroadside(shell: boolean): void {
+    const p = this.player.position, speed = shell ? 150 : 230;
+    const port = new THREE.Vector3(-Math.cos(this.yaw), 0, Math.sin(this.yaw));
+    const from = p.clone().addScaledVector(port, 3).setY(p.y - 0.4);
+    const to = p.clone().addScaledVector(port, 50).setY(0);
+    const lead = new THREE.Vector3(0, 0, this.scroll);
+    const nearest = (reach: number) => this.enemies
+      .filter((e) => e.group.position.distanceTo(p) < reach && e.group.position.clone().sub(p).normalize().dot(port) > -0.3)
+      .sort((a, b) => a.group.position.distanceTo(p) - b.group.position.distanceTo(p))[0];
+    const near = this.orbit && this.orbit.group.position.distanceTo(p) < (shell ? 150 : 100) ? this.orbit : null;
+    const ground = near ?? this.groundTarget(shell ? 150 : 100);
+    const air = shell ? undefined : nearest(ground ? 60 : 120);
+    if (air) {
+      to.copy(air.group.position);
+      lead.z = air.kind === 'balloon' ? this.scroll : this.scroll * 0.35 + air.speed;
+    } else if (ground) {
+      to.copy(ground.group.position).setY(0.3);
+      lead.z += ground.vz ?? 0;
+      if (ground.kind === 'tank') lead.x = ground.vx ?? 0;
+    }
+    const spread = air ? 1 : shell ? 0 : 5;
+    to.addScaledVector(lead, from.distanceTo(to) / speed);
+    to.x += (Math.random() - 0.5) * spread;
+    to.z += (Math.random() - 0.5) * spread;
+    this.spawnBullet(from, to.sub(from).normalize().multiplyScalar(speed), false);
+    const round = this.bullets[this.bullets.length - 1];
+    round.strafe = 0.25;
+    if (!shell) return;
+    round.shell = true;
+    round.mesh.scale.setScalar(2.4);
+    this.audio.explosion();
+  }
+
   private updateFuel(dt: number): void {
     if (this.mode === 'landing') {
+      if (this.pad && this.alt > 1) return; // not down yet
       this.fuel = Math.min(100, this.fuel + 45 * dt);
-      this.bombsLeft = Math.min(this.maxBombs, this.bombsLeft + 12 * dt); // ground crew rearming
+      this.bombsLeft = Math.min(this.maxBombs, this.bombsLeft + (this.def.giant ? 2.5 : 12) * dt); // ground crew rearming
       return;
     }
     if (this.mode === 'flying') this.hud.refuel.classList.add('hidden');
@@ -1437,7 +1713,7 @@ export class Game {
   private spawnFormation(): void {
     const alt = 18 + Math.random() * 10;
     const cx = this.nearX(20);
-    const bomberModel = dressEnemy(makeEnemyBomber());
+    const bomberModel = dressEnemy(this.makeBomber());
     bomberModel.group.rotation.y = Math.PI;
     bomberModel.group.position.set(cx, alt, -480);
     this.scene.add(bomberModel.group);
@@ -1762,6 +2038,7 @@ export class Game {
       e.wobble += dt * 2.2;
       e.prop.rotation.z += 45 * dt;
       if (e.prop2) e.prop2.rotation.z -= 45 * dt;
+      for (const q of e.parts?.propsOuter ?? []) q.rotation.z = e.prop.rotation.z;
       if (e.parts) animateEnemyParts(e.parts, e.wobble);
 
       const blimp = e.kind === 'blimp';
@@ -1966,7 +2243,8 @@ export class Game {
       let dead = this.now > b.dieAt || pos.z < -520 || pos.z > 130 || Math.abs(pos.x) > LATERAL_RANGE + 250;
 
       if (!dead && b.strafe && pos.y <= 0.6) {
-        this.strafe(pos);
+        if (b.shell) this.detonate(pos);
+        else this.strafe(pos, b.strafe);
         dead = true;
       }
       if (!dead && b.hostile) {
@@ -2021,20 +2299,20 @@ export class Game {
       b.mesh.rotation.x = Math.PI / 2 - Math.min(Math.PI / 2, -b.vy * 0.06); // noses over as it falls
 
       if (pos.y <= 0.4) {
-        this.detonate(pos);
+        this.detonate(pos, b.giant);
         this.drop(b.mesh);
         this.bombs.splice(i, 1);
       }
     }
   }
 
-  /** A cannon round strikes the ground: two finish a tank or gun, and one pass leaves a building burning. */
-  private strafe(at: THREE.Vector3): void {
+  /** A round strikes the ground: two of the A-10's finish a tank or gun, and one pass leaves a building burning. */
+  private strafe(at: THREE.Vector3, damage: number): void {
     for (const o of this.groundObjs) {
       if (o.kind === 'runway' || isLane(o.kind) || o.dead) continue;
       const pos = o.group.position, full = GROUND_STATS[o.kind];
       if (Math.hypot(pos.x - at.x, pos.z - at.z) >= full.radius * 0.45) continue;
-      o.hp -= 0.5;
+      o.hp -= damage;
       this.explode(at.clone().setY(1.5), 3, 2.5);
       if (o.hp <= 0) this.destroyGroundObj(o);
       else if (o.hp <= full.hp * 0.5) this.damageGroundObj(o);
@@ -2043,15 +2321,16 @@ export class Game {
     this.spawnSmoke(at.clone().setY(-0.5), 0.35); // a kick of dust
   }
 
-  private detonate(at: THREE.Vector3): void {
-    this.explode(at, 42, 11, true);
+  private detonate(at: THREE.Vector3, giant = false): void {
+    this.explode(at, giant ? 90 : 42, giant ? 27 : 11, true);
+    if (giant) for (let i = 0; i < 14; i++) this.spawnSmoke(at.clone().add(new THREE.Vector3((Math.random() - 0.5) * 22, 0, (Math.random() - 0.5) * 22)), 2.6);
     for (const o of this.groundObjs) {
       if (o.kind === 'runway' || isLane(o.kind) || o.dead) continue;
       const pos = o.group.position;
       const dist = Math.hypot(pos.x - at.x, pos.z - at.z);
-      if (dist >= GROUND_STATS[o.kind].radius) continue;
+      if (dist >= GROUND_STATS[o.kind].radius * (giant ? 2.3 : 1)) continue;
       // Direct hits flatten the target; near misses leave it damaged and burning.
-      o.hp -= dist < 9 ? 2 : 1;
+      o.hp -= giant ? 4 : dist < 9 ? 2 : 1;
       if (o.hp <= 0) this.destroyGroundObj(o);
       else this.damageGroundObj(o);
     }
@@ -2276,13 +2555,14 @@ export class Game {
   private updateCamera(dt: number): void {
     const p = this.player.position;
     // Follow the player across country; the lag lets the plane swing out to the side in a turn.
-    this.camera.position.x = THREE.MathUtils.damp(this.camera.position.x, p.x, 2.6, dt);
+    const focus = this.orbit ? this.orbit.group.position.x : p.x; // steady on the target while the gunship circles it
+    this.camera.position.x = THREE.MathUtils.damp(this.camera.position.x, focus, this.orbit ? 1.4 : 2.6, dt);
     this.camera.position.y = 38 + p.y * 0.22;
     this.camera.position.z = 44;
     // Roll the horizon gently with the player's bank.
     this.cameraRoll = THREE.MathUtils.damp(this.cameraRoll, -this.player.rotation.z * 0.35, 4, dt);
     this.camera.up.set(Math.sin(this.cameraRoll), Math.cos(this.cameraRoll), 0);
-    this.camera.lookAt(THREE.MathUtils.lerp(this.camera.position.x, p.x, 0.45), 2 + p.y * 0.35, -90);
+    this.camera.lookAt(THREE.MathUtils.lerp(this.camera.position.x, focus, 0.45), 2 + p.y * 0.35, -90);
     this.applyZoom(dt);
   }
 
@@ -2352,7 +2632,7 @@ export class Game {
     this.hud.lives.textContent = '✈ '.repeat(Math.max(0, this.lives)).trim();
     const bombCount = Math.floor(this.bombsLeft);
     this.hud.bombs.textContent = `💣 ${bombCount}`;
-    this.hud.bombs.style.color = bombCount <= 5 ? 'var(--danger)' : 'var(--text)';
+    this.hud.bombs.style.color = bombCount <= Math.min(5, this.maxBombs / 6) ? 'var(--danger)' : 'var(--text)';
     (this.hud.fuelbar as HTMLElement).style.width = `${Math.max(0, this.fuel)}%`;
     (this.hud.fuelbar as HTMLElement).style.background =
       this.fuel < 25 ? 'var(--danger)' : 'var(--good)';

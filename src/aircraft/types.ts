@@ -38,7 +38,8 @@ export type Airframe =
   | 'eindecker' | 'camel' | 'dr1' | 'albatros' | 'spad' | 'soptri' | 'bristol' | 'd7' | 'p26' | 'gladiator'
   | 'i16' | 'spitfire' | 'bf109' | 'p40' | 'p38' | 'p51' | 'tbf' | 'me262' | 'ho229'
   | 'f14' | 'f15' | 'f16' | 'f18' | 'f117' | 'sr71' | 'aa1' | 'b52' | 'b2'
-  | 'zero' | 'corsair' | 'b17' | 'f86' | 'mig15' | 'a10';
+  | 'zero' | 'corsair' | 'b17' | 'f86' | 'mig15' | 'a10'
+  | 'stuka' | 'he111' | 'p47' | 'mosquito' | 'lancaster' | 'catalina' | 'f4' | 'mig21' | 'harrier' | 'f22' | 'su27' | 'ac130';
 
 /** Geometry recipe for one aircraft — enough knobs to make each type recognizable. */
 export interface PlaneForm {
@@ -91,6 +92,8 @@ export interface PlaneModel {
   gear?: THREE.Group;
   /** Exhaust flames to flicker while the engine runs. */
   flames?: THREE.Object3D[];
+  /** Thrust-vectoring nozzles: rotation.x swings them from straight aft (0) to straight down (PI / 2). */
+  swivels?: THREE.Object3D[];
   /** Muzzle-flash meshes, hidden until the guns fire. */
   muzzles?: THREE.Object3D[];
   /** Wing half groups (userData.side = -1 | 1) for a touch of flex under load. */
