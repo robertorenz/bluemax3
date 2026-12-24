@@ -1,5 +1,5 @@
 import type { Builder, Role } from './assemble';
-import { V, tipCurve } from './kit';
+import { V, ribsAt, tipCurve, type Pt } from './kit';
 
 /** Shapes and fittings several types share. */
 
@@ -34,5 +34,50 @@ export function exhausts(b: Builder, z0: number, n: number, gap: number, x: (z: 
     }
     const z = z0 + n * gap;
     b.flame(s * (x(z) + 0.1), y - 0.02, z, 0.36, 0.045);
+  }
+}
+
+type Edge = [number, number][];
+/**
+ * Straight-edged wing from its corner points, [span, station] root to tip along
+ * each edge, so root extensions, gloves and raked tips are just more corners.
+ */
+export function cranked(front: Edge, back: Edge, gap = 0.45): { le: number; chord: number; tip: number; lead: (x: number) => number; trail: (x: number) => number; ribs: number[]; cuts: number[] } {
+  const along = (e: Edge) => (x: number) => {
+    let i = 0;
+    while (i < e.length - 2 && x > e[i + 1][0]) i++;
+    const [a, b] = [e[i], e[i + 1]];
+    return a[1] + (b[1] - a[1]) * Math.min(1, Math.max(0, (x - a[0]) / (b[0] - a[0])));
+  };
+  const f = along(front), t = along(back), le = front[0][1], tip = front[front.length - 1][0], last = tip - 0.06;
+  const close = (x: number) => ((t(x) - f(x)) / 2) * tipCurve(x, last, tip); // the tip is squared off within 6 cm
+  const kinks = [...new Set([...front, ...back].map((p) => p[0]))].filter((x) => x < last).sort((p, q) => p - q);
+  const ribs = [...kinks, last].flatMap((x, i, all) => (i ? ribsAt(all[i - 1], x, Math.min(gap, x - all[i - 1])).slice(1) : [x]));
+  return { le, chord: t(front[0][0]) - le, tip, lead: (x) => f(x) - le + close(x), trail: (x) => t(x) - le - close(x), ribs, cuts: kinks.slice(1) };
+}
+
+/** All-corners outline for `tail`. */
+export const sharp = (...pts: [number, number][]): Pt[] => pts.map(([a, b]) => [a, b, 1]);
+
+/** Afterburning jet pipe: petals from radius r0 closing to r1, glowing inside. */
+export function nozzle(b: Builder, x: number, y: number, z: number, len: number, r0: number, r1: number): void {
+  b.rod(r0 * 1.02, 0.1, 'steel', 'z', x, y, z + 0.03);
+  b.rod(r1, len, 0x5d5a57, 'z', x, y, z + len / 2, r0);
+  for (let i = 0; i < 12; i++) {
+    const a = (i * Math.PI) / 6, p = (r: number, q: number) => V(x + r * Math.cos(a), y + r * Math.sin(a), q);
+    b.strut(p(r0, z + 0.06), p(r1, z + len), 0.018, 'gun');
+  }
+  b.rod(r1 * 0.9, 0.02, 'inside', 'z', x, y, z + len + 0.001);
+  b.glow(x, y, z + len + 0.02, r1 * 0.72);
+  b.flame(x, y, z + len, 2.3, r1 * 0.62);
+}
+
+/** Air-to-air missile, nose at z, with cruciform fins. */
+export function missile(b: Builder, x: number, y: number, z: number, len: number, r: number, body: Role = 0xd9dcdc): void {
+  b.rod(r, len * 0.9, body, 'z', x, y, z + len * 0.55);
+  b.blob(r, r, len * 0.12, 'gun', x, y, z + len * 0.1);
+  for (const [at, span, deep] of [[0.2, 3.4, 0.05], [0.93, 4.4, 0.11]]) {
+    b.box(r * span * 2, 0.014, len * deep, 0x8b9297, x, y, z + len * at);
+    b.box(0.014, r * span * 2, len * deep, 0x8b9297, x, y, z + len * at);
   }
 }

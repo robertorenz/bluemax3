@@ -69,9 +69,13 @@ export interface Airframe {
   cockpit: Cockpit;
   crew?: Cockpit[];
   /** Glazing, with hoops at the `frames` stations. */
-  canopy?: { keys: Section[]; frames: number[]; frame: Role; blown?: boolean };
-  /** `twin` puts a fin and rudder at each side; `post` is their hinge when it is not the sternpost. */
-  tail?: { hingeZ: number; y: number; stab: Pt[]; elev: Pt[]; fin?: Pt[]; keel?: Pt[]; rudder: Pt[]; rudderY: number; post?: number; twin?: number };
+  canopy?: { keys: Section[]; frames: number[]; frame: Role; blown?: boolean; /** One-piece bubble: no windscreen posts. */ clear?: boolean };
+  /**
+   * `twin` puts a fin and rudder at each side; `post` is their hinge when it is not the sternpost.
+   * `cant` leans twin fins outward and `rake` sweeps the rudder hinge aft (radians). With no `stab`
+   * the whole tailplane moves; with neither, the fins do all the work.
+   */
+  tail?: { hingeZ: number; y: number; stab?: Pt[]; elev?: Pt[]; fin?: Pt[]; keel?: Pt[]; rudder: Pt[]; rudderY: number; post?: number; twin?: number; cant?: number; rake?: number };
   /** Nacelles or booms, one each side. */
   pod?: { at: SectionFn; z0: number; z1: number; x: number; girth: number };
   gear?: { y: number; z: number; track: number; r: number; legs: [THREE.Vector3, THREE.Vector3]; leg: Role; cover: number };
@@ -86,6 +90,10 @@ export interface Airframe {
   side?: SideMark;
   rudderMark?: SideMark;
   insignia: Insignia;
+  /** Jet-age cockpit: flying helmet and visor, black instrument panel. */
+  modern?: boolean;
+  /** The hull is flat facets laid in `fit`: no lofted fuselage, and no cockpit to see into. */
+  faceted?: boolean;
   /** Cantilever wings flex a little under load. */
   flex?: boolean;
   paint: {
@@ -127,6 +135,8 @@ export interface Builder {
   /** Exhaust flame streaming aft, and a jet pipe's glow. */
   flame: (x: number, y: number, z: number, len: number, wide: number) => void;
   glow: (x: number, y: number, z: number, r: number) => void;
+  /** Flat polygons on the starboard side, mirrored to port; each is turned to face outward. */
+  facets: (polygons: THREE.Vector3[][], role: Role) => void;
   /** Flat plate facing forward. */
   face: (shape: THREE.Shape, z: number, role: Role) => void;
   wire: (a: THREE.Vector3, b: THREE.Vector3) => void;
@@ -210,7 +220,7 @@ export function belly(r: Region, body: SectionFn, color: string, lift = -0.02): 
   }, { c: color, r: 0.72 });
 }
 
-function insignia(r: Region, kind: Insignia, u: number, v: number, size: number): void {
+export function insignia(r: Region, kind: Insignia, u: number, v: number, size: number): void {
   if (kind === 'cross') r.ironCross(u, v, size);
   else for (const l of layers(kind, size)) r.fill((c) => { l.pts.forEach(([x, y]) => c.lineTo(u + x, v + y)); c.closePath(); }, { c: css(l.hex), r: 0.62 });
 }
@@ -299,7 +309,7 @@ function paint(d: Airframe, tier: Tier, k: number, holes: Cut[]) {
   const T = d.tail;
   const tail = new Sheet(S(T ? 1024 : 64), S(T ? 512 : 64));
   const flat = { a0: 0, a1: 1, b0: 0, b1: 1 };
-  const bv = T ? bounds(T.fin, T.rudder, T.keel) : flat, bh = T ? bounds(T.stab, T.elev) : flat;
+  const bv = T ? bounds(T.fin, T.rudder, T.keel) : flat, bh = T?.stab || T?.elev ? bounds(T.stab, T.elev) : flat;
   const vert = tail.region(0, 0, 0.5, 1, { u0: bv.a0, u1: bv.a1, v0: bv.b0, v1: bv.b1 });
   const horiz = tail.region(0.5, 0, 0.5, 1, { u0: 0, u1: bh.a1, v0: -bh.b1, v1: -bh.b0 });
   if (T) { P.vert(vert); P.horiz(horiz); }
@@ -323,6 +333,8 @@ function paint(d: Airframe, tier: Tier, k: number, holes: Cut[]) {
 
 const layouts = new WeakMap<THREE.Material, ReturnType<typeof paint>['uv']>();
 const tint = (hex: number) => sharedMat(`sb-tint-${hex.toString(16)}`, () => plainMat(hex, 0.45, 0));
+/** Flat radar-absorbent paint: any shine would turn whole facets white. */
+const matte = (hex: number) => sharedMat(`sb-matte-${hex.toString(16)}`, () => plainMat(hex, 0.88, 0));
 const smooth = (role: Role): THREE.Material => (typeof role === 'number' ? tint(role) : mats[role]());
 const AXIS = { x: [0, 0, Math.PI / 2], y: [0, 0, 0], z: [Math.PI / 2, 0, 0] } as const;
 
@@ -343,6 +355,39 @@ function frame(d: Airframe): { group: THREE.Group; a: THREE.Group; props: THREE.
   return { group, a, props };
 }
 
+/** Flat-shaded triangles from convex polygons and their mirror images. */
+function facetGeometry(polygons: THREE.Vector3[][]): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const e = V(0, 0, 0), f = V(0, 0, 0), mid = V(0, 0, 0);
+  for (const poly of polygons) {
+    mid.set(0, 0, 0);
+    for (const p of poly) mid.addScaledVector(p, 1 / poly.length);
+    const n = e.subVectors(poly[1], poly[0]).cross(f.subVectors(poly[2], poly[0]));
+    const out = n.x * mid.x + n.y * mid.y >= 0 ? poly : [...poly].reverse();
+    for (let i = 1; i < out.length - 1; i++) {
+      for (const p of [out[0], out[i], out[i + 1]]) pos.push(p.x, p.y, p.z);
+      for (const p of [out[0], out[i + 1], out[i]]) pos.push(-p.x, p.y, p.z);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Lean a fin outward. */
+const canted = <T extends THREE.Object3D>(o: T, x: number, cant = 0): T => {
+  o.rotation.z = -Math.sign(x) * cant;
+  return o;
+};
+
+/** Align a rudder pivot with its canted, swept hinge; `skin` is turned back so the outline stays put. */
+function alignRudder(pivot: THREE.Object3D, skin: THREE.Object3D, x: number, cant = 0, rake = 0): void {
+  pivot.quaternion.setFromEuler(new THREE.Euler(0, 0, -Math.sign(x) * cant)).multiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), rake));
+  pivot.userData.base = pivot.quaternion.clone();
+  skin.rotation.x = -rake;
+}
+
 /** Canopy framing: a hoop over each frame station, with rails along the sills, shoulders and crown. */
 function hoops(d: Airframe, seg: number, sides: number): THREE.BufferGeometry[] {
   const c = d.canopy!;
@@ -358,7 +403,7 @@ function hoops(d: Airframe, seg: number, sides: number): THREE.BufferGeometry[] 
   for (const s of [-1, 1]) tubeAlong(Array.from({ length: 9 }, (_, i) => over(z0 + ((z1 - z0) * i) / 8, (s * Math.PI) / 2)));
   // Windscreen posts run down to the cowl; a blown hood has no rails behind them.
   const back = c.blown ? f0 : f1;
-  for (const t of c.blown ? [-0.7, 0.7] : [-0.7, 0, 0.7]) tubeAlong(Array.from({ length: 7 }, (_, i) => over(z0 + 0.02 + ((back - z0 - 0.02) * i) / 6, t)));
+  for (const t of c.clear ? [] : c.blown ? [-0.7, 0.7] : [-0.7, 0, 0.7]) tubeAlong(Array.from({ length: 7 }, (_, i) => over(z0 + 0.02 + ((back - z0 - 0.02) * i) / 6, t)));
   return out;
 }
 
@@ -378,7 +423,7 @@ function undercarriage(d: Airframe, leg: (p: THREE.Vector3, q: THREE.Vector3) =>
 }
 
 function buildSmooth(d: Airframe, tier: Tier): PlaneModel {
-  const seats = [d.cockpit, ...(d.crew ?? [])];
+  const seats = d.faceted ? [] : [d.cockpit, ...(d.crew ?? [])];
   const hatches = seats.map((s) => opening(d.body, s.z, s.half, s.width));
   const M = paintedSet(`${d.key}-${tier}`, (k) => {
     const p = paint(d, tier, k, hatches.map((h) => h.cut));
@@ -392,8 +437,10 @@ function buildSmooth(d: Airframe, tier: Tier): PlaneModel {
   const steel = mats.steel(), gunM = mats.gun(), leather = mats.leather();
   const rig: [THREE.Vector3, THREE.Vector3][] = [];
 
-  a.add(shell(d.body, d.metal[0], d.metal[1], 12, 18, (z, s) => R.plate.uv(z, s), M.metal));
-  a.add(shell(d.body, d.metal[1], d.post, 48, 18, (z, s, side) => (side < 0 ? R.port : R.star).uv(z, s), M.skin));
+  if (!d.faceted) {
+    a.add(shell(d.body, d.metal[0], d.metal[1], 12, 18, (z, s) => R.plate.uv(z, s), M.metal));
+    a.add(shell(d.body, d.metal[1], d.post, 48, 18, (z, s, side) => (side < 0 ? R.port : R.star).uv(z, s), M.skin));
+  }
 
   const podAt = d.pod;
   if (podAt) for (const s of [-1, 1]) {
@@ -469,6 +516,7 @@ function buildSmooth(d: Airframe, tier: Tier): PlaneModel {
       if (role === 'metal') for (let i = 0; i < p.count; i++) t.setXY(i, ...R.plate.uv(p.getZ(i), Math.atan2(p.getX(i), p.getY(i)) * 0.31 * ((d.girth ?? GIRTH) / GIRTH)));
       parent.add(stat(new THREE.Mesh(g, role === 'metal' ? M.metal : smooth(role))));
     },
+    facets: (polygons, role) => a.add(part(facetGeometry(polygons), typeof role === 'number' && d.faceted ? matte(role) : smooth(role))),
     face: (shape, z, role) => a.add(part(new THREE.ShapeGeometry(shape, 24), smooth(role), 0, 0, z, 0, Math.PI)),
     wire: (p, q) => rig.push([p, q]),
   });
@@ -481,14 +529,14 @@ function buildSmooth(d: Airframe, tier: Tier): PlaneModel {
   const floor = part(new THREE.CircleGeometry(1, 20), mats.inside(), 0, top - depth + 0.01, zc, -Math.PI / 2);
   floor.scale.set(width + 0.03, half + 0.03, 1);
   a.add(floor);
-  a.add(part(box(0.42, 0.44, 0.05), leather, 0, top - 0.49, zc + half * 0.75, -0.15));
-  a.add(part(box(0.52, 0.18, 0.025), mats.ash(), 0, top - 0.25, zc - half * 0.9));
+  a.add(part(box(0.42, 0.44, 0.05), d.modern ? gunM : leather, 0, top - 0.49, zc + half * 0.75, -0.15));
+  a.add(part(box(0.52, 0.18, 0.025), d.modern ? gunM : mats.ash(), 0, top - 0.25, zc - half * 0.9));
   for (const x of [-0.15, 0, 0.15]) {
-    a.add(part(rod(0.042, 0.02, 16), mats.brass(), x, top - 0.24, zc - half * 0.9 + 0.02, Math.PI / 2));
+    a.add(part(rod(0.042, 0.02, 16), d.modern ? steel : mats.brass(), x, top - 0.24, zc - half * 0.9 + 0.02, Math.PI / 2));
     a.add(part(rod(0.034, 0.022, 16), mats.scarf(), x, top - 0.24, zc - half * 0.9 + 0.021, Math.PI / 2));
   }
   a.add(part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(hatches[n].rim, true), 80, d.canopy ? 0.016 : 0.028, 8, true), d.canopy ? gunM : leather));
-  const man = pilot();
+  const man = pilot(d.modern);
   man.position.set(0, top + (d.canopy ? 0.03 : 0.13), zc + 0.1);
   a.add(man);
   if (d.canopy) return;
@@ -549,11 +597,16 @@ function buildSmooth(d: Airframe, tier: Tier): PlaneModel {
   for (const side of [-1, 1] as const) {
     const flip = (p: Pt[]) => (side > 0 ? p : mirrorX(p));
     const uv = (x: number, z: number) => R.horiz.uv(Math.abs(x), -z);
-    const stab = stat(tailPlate(flip(T.stab), 'h', 0.045, hE, uv, M.tail));
-    stab.position.copy(hE);
-    const e = hinged(tailPlate(flip(T.elev), 'h', 0.04, hE, uv, M.tail), hE);
-    a.add(stab, e);
-    elevators.push(e);
+    if (T.stab) {
+      const stab = stat(tailPlate(flip(T.stab), 'h', 0.045, hE, uv, M.tail));
+      stab.position.copy(hE);
+      a.add(stab);
+    }
+    if (T.elev) {
+      const e = hinged(tailPlate(flip(T.elev), 'h', T.stab ? 0.04 : 0.09, hE, uv, M.tail), hE);
+      a.add(e);
+      elevators.push(e);
+    }
     if (d.flex || d.canopy) continue; // internal control runs
     a.add(part(box(0.012, 0.2, 0.04), steel, side * 0.3, T.y, T.hingeZ));
     rig.push([V(side * d.cockpit.width, T.y, zc + 0.9), V(side * 0.3, T.y + 0.1, T.hingeZ)]);
@@ -564,10 +617,12 @@ function buildSmooth(d: Airframe, tier: Tier): PlaneModel {
     for (const outline of [T.fin, T.keel]) if (outline) {
       const m = stat(tailPlate(outline, 'v', d.flex ? 0.07 : 0.05, hR, uvV, M.tail));
       m.position.copy(hR).setX(x);
-      a.add(m);
+      a.add(canted(m, x, T.cant));
     }
-    const rudder = hinged(tailPlate(T.rudder, 'v', d.flex ? 0.06 : 0.04, hR, uvV, M.tail), hR);
+    const plate = tailPlate(T.rudder, 'v', d.flex ? 0.06 : 0.04, hR, uvV, M.tail);
+    const rudder = hinged(plate, hR);
     rudder.position.x = x;
+    alignRudder(rudder, plate, x, T.cant, T.rake);
     rudders.push(rudder);
     a.add(rudder);
   }
@@ -612,7 +667,7 @@ function buildLow(d: Airframe): PlaneModel {
     const parts = L.belly == null ? [low.hull(at, span, c(color))] : [low.hull(at, span, c(color), 0, 3), low.hull(at, span, c(L.belly), 3, 5)];
     for (const m of parts) { m.position.x = x; a.add(m); }
   });
-  skin(d.body, L.hull, d.post, 0);
+  if (!d.faceted) skin(d.body, L.hull, d.post, 0);
   const S = d.side;
   if (S) {
     const bay = zs.findIndex((z) => z > S.z);
@@ -726,15 +781,16 @@ function buildLow(d: Airframe): PlaneModel {
       const p = profile.length > 5 ? profile.filter((_, i) => i % 2 === 0 || i === profile.length - 1) : profile;
       parent.add(low.cowl(p, gap, role === 'metal' ? c(L.hull[0][1]) : col(role)));
     },
+    facets: (polygons, role) => a.add(low.mesh(facetGeometry(polygons), col(role))),
     face: (shape, z, role) => a.add(low.mesh(new THREE.ShapeGeometry(shape, 5), col(role), 0, 0, z, 0, Math.PI)),
     wire: (p, q) => rig.push([p, q]),
   });
 
   // ---- cockpit and guns
-  for (const { z: zc, half, width } of [d.cockpit, ...(d.crew ?? [])]) {
+  for (const { z: zc, half, width } of d.faceted ? [] : [d.cockpit, ...(d.crew ?? [])]) {
   const top = d.body(zc).top;
   low.cockpit(a, c, top - 0.01, zc, width, half, Math.atan2(d.body(zc - 0.2).top - d.body(zc + 0.2).top, 0.4));
-  a.add(low.flyer(c, top + (d.canopy ? 0.06 : 0.16), zc + 0.08));
+  a.add(low.flyer(c, top + (d.canopy ? 0.06 : 0.16), zc + 0.08, d.modern));
   }
   if (d.canopy) {
     const K = d.canopy.keys;
@@ -772,30 +828,37 @@ function buildLow(d: Airframe): PlaneModel {
   if (T) {
   const hE = V(0, T.y, T.hingeZ);
   for (const flip of [(p: Pt[]) => p, mirrorX]) {
-    const stab = stat(low.plate(flip(T.stab), 'h', 0.07, hE, c(L.tailplane)));
-    stab.position.copy(hE);
-    const e = hinged(low.plate(flip(T.elev), 'h', 0.06, hE, c(L.tailplane)), hE);
-    a.add(stab, e);
-    elevators.push(e);
+    if (T.stab) {
+      const stab = stat(low.plate(flip(T.stab), 'h', 0.07, hE, c(L.tailplane)));
+      stab.position.copy(hE);
+      a.add(stab);
+    }
+    if (T.elev) {
+      const e = hinged(low.plate(flip(T.elev), 'h', T.stab ? 0.06 : 0.1, hE, c(L.tailplane)), hE);
+      a.add(e);
+      elevators.push(e);
+    }
   }
   for (const x of T.twin ? [-T.twin, T.twin] : [0]) {
   const post = T.post ?? d.post, hR = V(0, T.rudderY, post);
   for (const outline of [T.fin, T.keel]) if (outline) {
     const m = stat(low.plate(outline, 'v', d.flex ? 0.09 : 0.07, hR, c(L.fin)));
     m.position.copy(hR).setX(x);
-    a.add(m);
+    a.add(canted(m, x, T.cant));
   }
-  const rudder = new THREE.Group();
+  const rudder = new THREE.Group(), leaf = new THREE.Group();
+  rudder.add(leaf);
+  alignRudder(rudder, leaf, x, T.cant, T.rake);
   rudder.position.copy(hR).setX(x);
   const z0 = Math.min(...T.rudder.map((p) => p[0])), z1 = Math.max(...T.rudder.map((p) => p[0]));
   const n = L.rudder.length;
   L.rudder.forEach((color, i) => {
     const cut = n === 1 ? T.rudder : low.clip(T.rudder, z0 + ((z1 - z0) * i) / n, z0 + ((z1 - z0) * (i + 1)) / n);
-    rudder.add(stat(low.plate(cut, 'v', 0.06, hR, c(color))));
+    leaf.add(stat(low.plate(cut, 'v', 0.06, hR, c(color))));
   });
   const q = d.rudderMark;
   if (q) low.emblem(q.kind ?? d.insignia, q.z - post, q.y - T.rudderY, q.r).forEach(([shape, color], i) => {
-    for (const s of [1, -1]) rudder.add(low.mesh(new THREE.ShapeGeometry(shape), c(color), s * (0.036 + i * 0.008), 0, 0, 0, -Math.PI / 2));
+    for (const s of [1, -1]) leaf.add(low.mesh(new THREE.ShapeGeometry(shape), c(color), s * (0.036 + i * 0.008), 0, 0, 0, -Math.PI / 2));
   });
   mergeStatics(rudder);
   rudders.push(rudder);

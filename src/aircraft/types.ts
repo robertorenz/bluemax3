@@ -36,7 +36,8 @@ export interface WingSpec {
 /** The scratch-built airframes. */
 export type Airframe =
   | 'eindecker' | 'camel' | 'dr1' | 'albatros' | 'spad' | 'soptri' | 'bristol' | 'd7' | 'p26' | 'gladiator'
-  | 'i16' | 'spitfire' | 'bf109' | 'p40' | 'p38' | 'p51' | 'tbf' | 'me262' | 'ho229';
+  | 'i16' | 'spitfire' | 'bf109' | 'p40' | 'p38' | 'p51' | 'tbf' | 'me262' | 'ho229'
+  | 'f14' | 'f15' | 'f16' | 'f18' | 'f117';
 
 /** Geometry recipe for one aircraft — enough knobs to make each type recognizable. */
 export interface PlaneForm {

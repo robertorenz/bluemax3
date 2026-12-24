@@ -241,9 +241,16 @@ export function airscrew(c: (n: number) => Mat, propR: number, bladeZ: number, b
   return g;
 }
 
-export function flyer(c: (n: number) => Mat, y: number, z: number): THREE.Group {
+export function flyer(c: (n: number) => Mat, y: number, z: number, modern = false): THREE.Group {
   const g = new THREE.Group();
   g.position.set(0, y, z);
+  if (modern) { // flight suit, hard helmet, dark visor, oxygen mask
+    g.add(mesh(cube(0.4, 0.3, 0.26), c(0x55603f), 0, -0.22, 0.03));
+    g.add(mesh(new THREE.IcosahedronGeometry(0.145, 1), c(0xdfe2e2), 0, 0.09, 0.02));
+    g.add(mesh(cube(0.2, 0.09, 0.05), c(C.black), 0, 0.09, -0.115));
+    g.add(mesh(cube(0.1, 0.09, 0.08), c(C.gun), 0, -0.01, -0.11));
+    return g;
+  }
   g.add(mesh(cube(0.4, 0.3, 0.26), c(0x3f2f20), 0, -0.22, 0.03));
   g.add(mesh(cube(0.2, 0.08, 0.2), c(C.white), 0, -0.05, 0.01));
   g.add(mesh(cube(0.16, 0.13, 0.1), c(C.skin), 0, 0.05, -0.07));

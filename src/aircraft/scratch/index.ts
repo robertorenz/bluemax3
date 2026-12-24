@@ -20,6 +20,11 @@ import { P51 } from './p51';
 import { TBF } from './tbf';
 import { ME262 } from './me262';
 import { HO229 } from './ho229';
+import { F14 } from './f14';
+import { F15 } from './f15';
+import { F16 } from './f16';
+import { F18 } from './f18';
+import { F117 } from './f117';
 
 /** Every scratch-built aircraft, in every style. */
 export const SCRATCH: Record<Airframe, (style: Style) => PlaneModel> = {
@@ -42,4 +47,9 @@ export const SCRATCH: Record<Airframe, (style: Style) => PlaneModel> = {
   tbf: (s) => assemble(TBF, s),
   me262: (s) => assemble(ME262, s),
   ho229: (s) => assemble(HO229, s),
+  f14: (s) => assemble(F14, s),
+  f15: (s) => assemble(F15, s),
+  f16: (s) => assemble(F16, s),
+  f18: (s) => assemble(F18, s),
+  f117: (s) => assemble(F117, s),
 };

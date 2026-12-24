@@ -611,14 +611,25 @@ export function wheel(r: number, cover: THREE.Material): THREE.Group {
   return g;
 }
 
-/** Pilot from the chest up: leather coat, flying helmet, goggles, and a scarf. Origin at the chin. */
-export function pilot(): THREE.Group {
+/** Pilot from the chest up: leather coat, flying helmet, goggles, and a scarf; or a flight suit, visor and mask. Origin at the chin. */
+export function pilot(modern = false): THREE.Group {
   const g = new THREE.Group();
   const ball = (r: number, sx: number, sy: number, sz: number, mat: THREE.Material, x: number, y: number, z: number) => {
     const m = part(new THREE.SphereGeometry(r, 18, 14), mat, x, y, z);
     m.scale.set(sx, sy, sz);
     g.add(m);
   };
+  if (modern) {
+    const suit = sharedMat('sb-suit', () => plainMat(0x55603f, 0.8, 0)), shellMat = sharedMat('sb-helmet', () => plainMat(0xdfe2e2, 0.3, 0));
+    const visor = sharedMat('sb-visor', () => plainMat(0x14171b, 0.08, 0.3));
+    ball(0.2, 1.12, 1.0, 0.72, suit, 0, -0.27, 0.03);
+    for (const s of [-1, 1]) ball(0.1, 1, 1.35, 1, suit, s * 0.2, -0.3, -0.02);
+    ball(0.128, 0.95, 1.02, 1.08, shellMat, 0, 0.08, 0.016);
+    ball(0.12, 0.9, 0.6, 0.98, visor, 0, 0.09, -0.018);
+    ball(0.055, 1, 1.05, 1.1, mats.gun(), 0, 0.0, -0.1);
+    g.add(tube(V(0, -0.03, -0.13), V(0.08, -0.22, -0.12), 0.017, mats.gun()));
+    return g;
+  }
   ball(0.2, 1.12, 1.0, 0.72, mats.coat(), 0, -0.27, 0.03);
   for (const s of [-1, 1]) ball(0.1, 1, 1.35, 1, mats.coat(), s * 0.2, -0.3, -0.02);
   g.add(part(new THREE.TorusGeometry(0.078, 0.036, 8, 18), mats.scarf(), 0, -0.05, 0.015, Math.PI / 2 - 0.15));
