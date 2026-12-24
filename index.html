@@ -122,8 +122,11 @@
       }
       .modal h1 { font-size: 30px; letter-spacing: 6px; }
       .modal h2 { font-size: 24px; }
-      .planes { grid-template-columns: repeat(2, 1fr); max-height: 38vh; }
-      .controls { font-size: 12px; gap: 4px 12px; }
+      /* #menu: outranks the desktop rules further down */
+      #menu .planes { grid-template-columns: repeat(2, 1fr); max-height: 38vh; }
+      #menu .controls { grid-template-columns: auto auto; font-size: 12px; gap: 4px 12px; }
+      #menu .eras { gap: 4px; }
+      #menu .era-btn { font-size: 10px; padding: 4px 7px; letter-spacing: 0.5px; }
       .hint { font-size: 11px; }
       #hud { padding: 0 8px; height: 44px; }
       #hud .left { gap: 8px; }
@@ -301,7 +304,7 @@
     .modal .sub { color: var(--text-dim); font-size: 14px; margin-bottom: 22px; }
     .controls {
       display: grid;
-      grid-template-columns: auto auto;
+      grid-template-columns: repeat(2, auto auto);
       gap: 6px 18px;
       justify-content: center;
       margin-bottom: 22px;
@@ -352,10 +355,42 @@
       grid-template-columns: repeat(3, 1fr);
       gap: 8px;
       margin-bottom: 18px;
-      max-height: 250px;
+      max-height: 262px;
       overflow-y: auto;
       padding-right: 4px;
     }
+    /* Hangar sections: jump buttons, and headings that stay in view while their aircraft scroll */
+    .eras { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-bottom: 10px; }
+    .era-btn {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      padding: 4px 10px;
+      margin: 0;
+      background: transparent;
+      color: var(--text-dim);
+      border: 1px solid var(--panel-border);
+      border-radius: 6px;
+      transition: border-color 0.15s, color 0.15s;
+    }
+    .era-btn:hover { border-color: var(--steel); filter: none; }
+    .era-btn.selected { border-color: var(--accent); color: var(--accent); }
+    .era-head {
+      grid-column: 1 / -1;
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 6px 2px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--panel-border);
+      text-align: left;
+    }
+    .era-head b { font-size: 12px; letter-spacing: 1.5px; color: var(--accent); }
+    .era-head span { font-size: 11px; color: var(--text-dim); }
     .planes::-webkit-scrollbar { width: 8px; }
     .planes::-webkit-scrollbar-thumb { background: var(--panel-border); border-radius: 4px; }
     .plane-card {
@@ -514,6 +549,7 @@
         <div id="career" class="sub"></div>
         <div id="styleBar" class="styles"></div>
         <div id="styleDesc" class="style-desc"></div>
+        <div id="eraBar" class="eras" aria-label="Jump to an era"></div>
         <div class="planes" id="planeGrid"></div>
         <div class="controls">
           <span class="k">← →</span><span class="d">Steer</span>

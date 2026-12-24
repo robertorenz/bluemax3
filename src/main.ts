@@ -6,7 +6,7 @@ import {
   makeBalloon, makeEnemyBomber, makeLocomotive, makeTrainCar, makeWarship,
   makeHangar, makeLighthouse, makeControlTower,
 } from './models';
-import { PLANES, PLANE_MAP, DEFAULT_PLANE, type PlaneDef, type PlaneType } from './planes';
+import { ERAS, PLANES, PLANE_MAP, DEFAULT_PLANE, planesOf, type PlaneDef, type PlaneType } from './planes';
 import { PLANE_STYLES, getPlaneStyle, setPlaneStyle, type PlaneStyle } from './aircraft';
 import { Turntable, thumbUrl } from './turntable';
 import {
@@ -182,43 +182,94 @@ $('helpClose').addEventListener('click', () => helpEl.classList.add('hidden'));
 function rebuildPlaneCards(): void {
   $('career').textContent = `CAREER ${careerXp.toLocaleString()} XP`;
   const grid = $('planeGrid');
-  grid.innerHTML = '';
-  for (const def of PLANES) {
-    const card = document.createElement('div');
-    const isUnlocked = unlocked(def.id);
-    card.className = 'plane-card';
-    card.classList.toggle('locked', !isUnlocked);
-    card.classList.toggle('selected', def.id === selectedPlane);
+  const jump = $('eraBar');
+  const kept = grid.scrollTop;
+  grid.innerHTML = jump.innerHTML = '';
+  for (const era of ERAS) {
+    const planes = planesOf(era.id);
+    const head = document.createElement('div');
+    head.className = 'era-head';
+    const title = document.createElement('b');
+    title.textContent = era.label.toUpperCase();
+    const note = document.createElement('span');
+    note.textContent = `${era.years} · ${planes.filter((p) => unlocked(p.id)).length} of ${planes.length} unlocked`;
+    head.append(title, note);
+    grid.appendChild(head);
 
-    const icon = document.createElement('img');
-    icon.className = 'p-thumb';
-    icon.alt = ''; // the name is right below
-    icon.addEventListener('error', () => drawMissing(icon, def), { once: true });
-    icon.src = thumbUrl(def.id, getPlaneStyle());
-    icon.draggable = false;
-    const name = document.createElement('div');
-    name.className = 'p-name';
-    name.textContent = def.label.toUpperCase();
-    const desc = document.createElement('div');
-    desc.className = 'p-desc';
-    desc.textContent = `${def.year} · ${def.desc}`;
-    card.append(icon, name, desc);
-
-    if (!isUnlocked) {
-      const lock = document.createElement('div');
-      lock.className = 'p-lock';
-      lock.textContent = `UNLOCK AT ${def.xp.toLocaleString()} XP`;
-      card.appendChild(lock);
-    } else {
-      card.addEventListener('click', () => {
-        selectedPlane = def.id;
-        localStorage.setItem('bluemax-plane', selectedPlane);
-        grid.querySelectorAll('.plane-card').forEach((c) => c.classList.toggle('selected', c === card));
-        game.choosePlane(selectedPlane); // live preview behind the menu
-      });
-    }
-    grid.appendChild(card);
+    const tab = document.createElement('button');
+    tab.type = 'button';
+    tab.className = 'era-btn';
+    tab.textContent = era.short;
+    tab.title = era.label;
+    tab.addEventListener('click', () => showInGrid(head));
+    jump.appendChild(tab);
+    planes.forEach((def) => grid.appendChild(planeCard(def, grid)));
   }
+  if (kept) grid.scrollTop = kept; // a change of model style leaves the list where it was
+  else showSelected();
+  markEra();
+}
+
+const showSelected = (): void => showInGrid($('planeGrid').querySelector<HTMLElement>('.plane-card.selected'));
+
+/** Scroll the hangar list to a section heading, or to a card just below its heading. */
+function showInGrid(el: HTMLElement | null): void {
+  if (!el) return;
+  const grid = $('planeGrid');
+  const heading = el.classList.contains('era-head');
+  // Headings stick to the top, so measure a section from its first card.
+  const card = heading ? (el.nextElementSibling as HTMLElement) : el;
+  const headHeight = grid.querySelector<HTMLElement>('.era-head')!.offsetHeight;
+  grid.scrollTop += card.getBoundingClientRect().top - grid.getBoundingClientRect().top - headHeight - 8;
+}
+
+/** Light the jump button of whichever era is at the top of the list. */
+function markEra(): void {
+  const grid = $('planeGrid');
+  const top = grid.getBoundingClientRect().top + 60;
+  let at = -1;
+  grid.querySelectorAll('.era-head').forEach((h, i) => {
+    if (h.nextElementSibling!.getBoundingClientRect().top <= top) at = i;
+  });
+  $('eraBar').querySelectorAll('.era-btn').forEach((b, i) => b.classList.toggle('selected', i === Math.max(0, at)));
+}
+$('planeGrid').addEventListener('scroll', markEra, { passive: true });
+
+function planeCard(def: PlaneDef, grid: HTMLElement): HTMLElement {
+  const card = document.createElement('div');
+  const isUnlocked = unlocked(def.id);
+  card.className = 'plane-card';
+  card.classList.toggle('locked', !isUnlocked);
+  card.classList.toggle('selected', def.id === selectedPlane);
+
+  const icon = document.createElement('img');
+  icon.className = 'p-thumb';
+  icon.alt = ''; // the name is right below
+  icon.addEventListener('error', () => drawMissing(icon, def), { once: true });
+  icon.src = thumbUrl(def.id, getPlaneStyle());
+  icon.draggable = false;
+  const name = document.createElement('div');
+  name.className = 'p-name';
+  name.textContent = def.label.toUpperCase();
+  const desc = document.createElement('div');
+  desc.className = 'p-desc';
+  desc.textContent = `${def.year} · ${def.desc}`;
+  card.append(icon, name, desc);
+
+  if (!isUnlocked) {
+    const lock = document.createElement('div');
+    lock.className = 'p-lock';
+    lock.textContent = `UNLOCK AT ${def.xp.toLocaleString()} XP`;
+    card.appendChild(lock);
+  } else {
+    card.addEventListener('click', () => {
+      selectedPlane = def.id;
+      localStorage.setItem('bluemax-plane', selectedPlane);
+      grid.querySelectorAll('.plane-card').forEach((c) => c.classList.toggle('selected', c === card));
+      game.choosePlane(selectedPlane); // live preview behind the menu
+    });
+  }
+  return card;
 }
 
 rebuildPlaneCards();
@@ -421,6 +472,7 @@ $('againBtn').addEventListener('click', startGame);
 $('changeBtn').addEventListener('click', () => {
   overEl.classList.add('hidden');
   menuEl.classList.remove('hidden');
+  showSelected();
 });
 
 function toggleFullscreen(): void {

@@ -111,8 +111,9 @@ export interface Airframe {
   paint: {
     seed: number;
     tape: [string, string];
-    top: (r: Region, w: WingSpec) => void;
-    under: (r: Region, w: WingSpec) => void;
+    /** `side` is 0 when both halves share one coat; lettering needs a `split` wing, on the starboard upper or port lower side. */
+    top: (r: Region, w: WingSpec, side: Side | 0) => void;
+    under: (r: Region, w: WingSpec, side: Side | 0) => void;
     flank: (r: Region) => void;
     metal: (r: Region) => void;
     vert: (r: Region) => void;
@@ -268,7 +269,7 @@ function paint(d: Airframe, tier: Tier, k: number, holes: Cut[]) {
     const m = { u0: 0, u1: w.tip + 0.02, v0: -(Math.max(...xs.map(w.trail)) + 0.02), v1: 0.02 - Math.min(...xs.map(w.lead)) };
     const top = s.region(0, 0, 1, 0.5, m), under = s.region(0, 0.5, 1, 0.5, m);
     for (const [r, coat, tape, mark] of [[top, P.top, P.tape[0], side > 0 ? undefined : w.top], [under, P.under, P.tape[1], side < 0 ? undefined : w.under]] as const) {
-      coat(r, w);
+      coat(r, w, side);
       finish(r, w.taut);
       if (w.taut) {
         const along = (f: number) => (c: CanvasRenderingContext2D) => { for (let i = 0; i <= 12; i++) { const x = (w.tip * i) / 12; c.lineTo(x, -(w.lead(x) + (w.trail(x) - w.lead(x)) * f)); } };

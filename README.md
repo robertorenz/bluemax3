@@ -11,24 +11,18 @@ selectable styles, from the original blocks to lofted, textured, weathered airfr
 ## Gameplay
 
 **Career progression:** every point you score adds to your career XP, which
-unlocks new aircraft. The hangar holds 46 aircraft spanning 1915–2005 — you start
-with the Fokker Eindecker, Sopwith Camel, Fokker Dr.I, and a civilian Grumman AA-1
-trainer, and work up through the
-Albatros D.III, SPAD S.XIII, Sopwith Triplane, Bristol F.2, Fokker D.VII,
-P-26 Peashooter, Gloster Gladiator, Polikarpov I-16, Spitfire Mk I, PBY Catalina (33,000 XP), Bf 109 E,
-He 111 (38,000: 50 bombs),
-A6M Zero (40,000: the tightest turn of its day, but only 2 lives), Ju 87 Stuka (41,500), P-40 Flying Tiger, P-38 Lightning (twin booms, 40 bombs), P-51 Mustang,
-F4U Corsair (52,000), P-47 Thunderbolt (53,500: 4 lives), the TBF Avenger (46-bomb Navy torpedo bomber), DH Mosquito (56,500), the B-17 Flying
-Fortress (58,000: four engines, 60 bombs, 4 lives), Avro Lancaster (60,000), the Me 262 Schwalbe (the first jet),
-and the Horten Ho 229 flying wing at 70,000 XP. The Korean War
-rivals follow, the F-86 Sabre (73,000) and MiG-15 (76,000), then those of Vietnam, the F-4 Phantom II
-(78,000: 48 bombs) and MiG-21 (79,000), and then the modern jets: the
-F-14 Tomcat (80,000), A-10 Warthog (85,000: 60 bombs, 4 lives, and a cannon that also
-rakes the ground ahead, wrecking tanks and setting buildings alight), F-15 Eagle (90,000), AV-8B Harrier (95,000), F-16 Fighting Falcon (100,000), Su-27 Flanker (106,000),
-F/A-18 Hornet (112,000), F-117A Nighthawk (125,000, with 50 bombs), AC-130 Spectre (140,000), SR-71
-Blackbird (150,000, the fastest climb and dive), two heavy bombers, the B-52
-Stratofortress (175,000, 80 bombs, slow to turn) and B-2 Spirit (200,000, 64 bombs), and last the
-F-22 Raptor (225,000, the tightest turn of all). Later aircraft generally steer faster, dive harder, and shoot quicker.
+unlocks new aircraft. The hangar holds 54 aircraft spanning 1915–2005, grouped by
+era, with buttons above the list that jump to each one. Within a group they stand in
+unlock order (XP in brackets; the first five are free):
+
+| Era | Aircraft |
+|-----|----------|
+| **World War I** | Fokker Eindecker, Sopwith Camel, Fokker Dr.I, Albatros D.III (2,000), SPAD S.XIII (4,000), Sopwith Triplane (6,500), Bristol F.2 (9,000), Fokker D.VII (12,000) |
+| **Between the Wars** | P-26 Peashooter (16,000), Gloster Gladiator (20,000), Polikarpov I-16 (25,000) |
+| **World War II** | Spitfire Mk I (30,000), PBY Catalina (33,000), Bf 109 E (36,000), He 111 (38,000), A6M Zero (40,000), Ju 87 Stuka (41,500), P-40 Flying Tiger (43,000), P-38 Lightning (46,000), P-51 Mustang (50,000), F4U Corsair (52,000), P-47 Thunderbolt (53,500), TBF Avenger (55,000), DH Mosquito (56,500), B-17 Flying Fortress (58,000), Avro Lancaster (60,000), Me 262 Schwalbe (62,000), Horten Ho 229 (70,000) |
+| **Korea to Vietnam** | F-86 Sabre (73,000), MiG-15 (76,000), F-4 Phantom II (78,000), MiG-21 (79,000), AC-130 Spectre (140,000), SR-71 Blackbird (150,000), B-52 Stratofortress (175,000) |
+| **Modern Jets** | F-14 Tomcat (80,000), A-10 Warthog (85,000), F-15 Eagle (90,000), AV-8B Harrier (95,000), F-16 Fighting Falcon (100,000), Su-27 Flanker (106,000), F/A-18 Hornet (112,000), F-117A Nighthawk (125,000), B-2 Spirit (200,000), F-22 Raptor (225,000) |
+| **Civil Aircraft** | Grumman AA-1, Piper J-3 Cub, Cessna 172 Skyhawk (3,000), Piper Cherokee (5,500), Beechcraft Bonanza (10,500), DHC-2 Beaver (14,000), Cessna 208 Caravan (18,000), Beechcraft King Air (27,000), Learjet 35 (65,000) |
 
 **Aircraft with tricks of their own:**
 
@@ -37,6 +31,7 @@ F-22 Raptor (225,000, the tightest turn of all). Later aircraft generally steer 
   refuels and rearms, and rises straight up again when full (or as soon as you climb). It
   needs clear fields: over water, buildings or hills you are told there is no room.
 - **PBY Catalina** — sets down on the sea, lakes and rivers in the same way, as well as on runways.
+- **DHC-2 Beaver** — a floatplane that does the same, with wheels in its floats for runways.
 - **Avro Lancaster** — carries only 8 bombs, but each is a ten-ton Grand Slam that flattens a village.
 - **AC-130 Spectre** — its guns point out of the port side. Hold SPACE (or B for the howitzer) and it
   circles the nearest target on the left, moving to the next when that one is gone; let go
@@ -46,7 +41,7 @@ F-22 Raptor (225,000, the tightest turn of all). Later aircraft generally steer 
 (Supabase, read/insert-only via row-level security), with a local top-10 fallback
 when offline. The HUD shows your all-time personal best.
 
-**Enemies of your own time:** the first aircraft and the AA-1 meet biplanes, triplanes and
+**Enemies of your own time:** WWI and civil aircraft meet biplanes, triplanes and
 monoplanes. After that the enemy matches your aircraft, as lone fighters, bomber escorts, parked
 aircraft and red-and-black aces:
 
@@ -117,7 +112,7 @@ appear automatically — drag the stick to steer and climb/dive.
 - **Overtakers** — a minute into the sortie, some enemy planes come from *behind*,
   blow past you, then swing around and attack head-on.
 - **Ground contact** — touching the ground away from a runway is a crash, except in the Harrier
-  (open ground) and the Catalina (water).
+  (open ground) and the Catalina and Beaver (water).
 
 **More to fight:** trains on winding railways (kill the locomotive to stop the
 whole train), tethered observation balloons, named enemy aces with kill
@@ -147,7 +142,7 @@ The hangar menu has a **MODELS** switch with three looks for every aircraft
 | **Detailed** | Airframes lofted from real cross-sections and airfoil profiles: rounded fuselages, elliptical / tapered / rounded-tip wings with dihedral and sweep, proper fins and rudders, radial engines with visible cylinders, spinners, exposed inline cylinder heads and exhaust stacks, framed or bubble canopies with a pilot inside, V-strut undercarriages, spats, interplane and cabane struts with rigging wires. Skins are painted procedurally: doped-fabric rib tapes or panel lines, and period-correct roundels, crosses, stars, fin flashes and rudder stripes. |
 | **Photoreal** | The same airframes in their historical liveries: PC10 over clear-doped linen on the Camel and Bristol, *Black Maria*'s black cowl on the Sopwith Triplane, Fokker streaked dope on the Dr.I, printed lozenge wings on a blue and red D.VII, varnished plywood on the Albatros, French five-colour camouflage on the SPAD, Army blue and yellow on the P-26, RAF Dark Earth / Dark Green with Sky undersides, with squadron codes on the Spitfire and Gladiator, Luftwaffe splinter with mottled flanks and a yellow nose on the Bf 109, late-war greens on the Me 262, two greys on the Ho 229, the Flying Tigers' shark mouth on the P-40, olive drab over neutral grey on the P-38, bare metal with invasion stripes on the Mustang, Navy tri-colour on the Avenger, Soviet green over blue on the I-16. Over that: sun-faded mottle, panel lines and rivet rows baked into normal maps, exhaust staining, chipped leading edges, roughness/metalness maps and sky reflections on canopies and bare metal. Heavier on the GPU; skins are built once and cached. |
 
-**Scratch-built aircraft.** All 46 aircraft have their own hand-modelled airframe
+**Scratch-built aircraft.** All 54 aircraft have their own hand-modelled airframe
 (`src/aircraft/scratch/`), used by every style. They are laid out in metres from
 the real types' dimensions, still entirely in code with no asset files:
 
@@ -182,6 +177,14 @@ the real types' dimensions, still entirely in code with no asset files:
   sweeping dorsal fin, bare metal with red bands and a Triangle L.
 - **Me 262** — triangular shark-nosed fuselage, swept wing, underslung jets.
 - **Ho 229** — all wing, with buried jets, a bat tail and tip drag-rudder slots.
+- **Piper J-3 Cub** — yellow fabric and a black lightning bolt, cylinders in the breeze, two seats in line.
+- **Cessna 172 Skyhawk** — strutted high wing, glazed cabin for four, swept fin, wheel spats.
+- **Piper Cherokee** — stubby untapered low wing, one-piece moving tailplane.
+- **Beechcraft Bonanza** — V-tail, tapered wing, retracting wheels.
+- **DHC-2 Beaver** — radial engine, plank wing, amphibious floats.
+- **Cessna 208 Caravan** — long turboprop nose, freight pannier, island-airline colours.
+- **Beechcraft King Air 200** — two turboprops, T-tail, cabin windows.
+- **Learjet 35** — tip tanks, engines on the tail, T-tail.
 - **Grumman AA-1** — sliding canopy, two seats side by side, castering nosewheel, white and
   orange paint with checkered tips.
 - **Ju 87B Stuka** — cranked wing with flaps hung behind it, trousered legs with siren airscrews, yellow nose.

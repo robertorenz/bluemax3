@@ -164,3 +164,35 @@ export function merlinPod(b: Builder, x: number, y: number, z: number, len: numb
     b.flame(x + q * 0.54, y + 0.15, z + 1.65, 0.45, 0.055);
   }
 }
+
+/** A stripe along the flank between two edges, both measured up from the waist. */
+export interface Stripe { z0: number; z1: number; hi: (z: number) => number; lo: (z: number) => number; color: number }
+
+const hex = (n: number): string => `#${n.toString(16).padStart(6, '0')}`;
+
+export function stripes(r: Region, list: Stripe[]): void {
+  for (const { z0, z1, hi, lo, color } of list) {
+    r.fill((c) => {
+      for (let i = 0; i <= 40; i++) { const z = z0 + ((z1 - z0) * i) / 40; c.lineTo(z, hi(z)); }
+      for (let i = 40; i >= 0; i--) { const z = z0 + ((z1 - z0) * i) / 40; c.lineTo(z, lo(z)); }
+    }, { c: hex(color), r: 0.35 });
+  }
+}
+
+/** The same stripes for the low-poly style, cut at each fuselage station. */
+export function stripeArt(at: SectionFn, stations: number[], list: Stripe[]): { z: [number, number]; pts: [number, number][]; color: number }[] {
+  return list.flatMap(({ z0, z1, hi, lo, color }) => stations.slice(1).flatMap((q, i) => {
+    const p = stations[i], a = Math.max(p, z0), b = Math.min(q, z1);
+    if (b - a < 0.02) return [];
+    const y = (z: number, v: number) => Math.max(at(z).bot + 0.02, at(z).mid + v);
+    return [{ z: [p, q] as [number, number], pts: [[a, y(a, lo(a))], [b, y(b, lo(b))], [b, y(b, hi(b))], [a, y(a, hi(a))]] as [number, number][], color }];
+  }));
+}
+
+/** Streamlined wheel cover, open at the bottom. */
+export const spat = (b: Builder, x: number, y: number, z: number, r: number, skin: Role): void => b.fairing([
+  { z: z - r * 1.5, w: 0.03, top: y + r * 0.25, mid: y, bot: y - r * 0.2, kt: 2, kb: 2 },
+  { z: z - r * 0.7, w: r * 0.55, top: y + r * 0.95, mid: y, bot: y - r * 0.6, kt: 2.2, kb: 2.6 },
+  { z: z + r * 0.6, w: r * 0.55, top: y + r * 0.95, mid: y, bot: y - r * 0.55, kt: 2.2, kb: 2.6 },
+  { z: z + r * 2.6, w: 0.03, top: y + r * 0.4, mid: y + r * 0.25, bot: y + r * 0.1, kt: 2, kb: 2 },
+], skin, x);

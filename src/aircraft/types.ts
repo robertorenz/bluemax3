@@ -39,7 +39,8 @@ export type Airframe =
   | 'i16' | 'spitfire' | 'bf109' | 'p40' | 'p38' | 'p51' | 'tbf' | 'me262' | 'ho229'
   | 'f14' | 'f15' | 'f16' | 'f18' | 'f117' | 'sr71' | 'aa1' | 'b52' | 'b2'
   | 'zero' | 'corsair' | 'b17' | 'f86' | 'mig15' | 'a10'
-  | 'stuka' | 'he111' | 'p47' | 'mosquito' | 'lancaster' | 'catalina' | 'f4' | 'mig21' | 'harrier' | 'f22' | 'su27' | 'ac130';
+  | 'stuka' | 'he111' | 'p47' | 'mosquito' | 'lancaster' | 'catalina' | 'f4' | 'mig21' | 'harrier' | 'f22' | 'su27' | 'ac130'
+  | 'cub' | 'c172' | 'cherokee' | 'bonanza' | 'beaver' | 'caravan' | 'kingair' | 'learjet';
 
 /** Geometry recipe for one aircraft — enough knobs to make each type recognizable. */
 export interface PlaneForm {
