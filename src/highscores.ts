@@ -28,12 +28,16 @@ const sbHeaders = (): Record<string, string> => ({
   'Content-Type': 'application/json',
 });
 
+/** Daily flights share the table, marked in the plane column, and stay out of the all-time board. */
+const NOT_DAILY = 'plane=not.like.daily*';
+const dailyMark = (date: string): string => `daily-${date}:`;
+
 /** Global top scores from the shared leaderboard, or null when unavailable. */
 export async function fetchGlobalScores(limit = 10): Promise<ScoreEntry[] | null> {
   if (!remoteEnabled()) return null;
   try {
     const res = await fetch(
-      `${SUPABASE_URL}/rest/v1/scores?select=name,score,plane,date&order=score.desc&limit=${limit}`,
+      `${SUPABASE_URL}/rest/v1/scores?select=name,score,plane,date&${NOT_DAILY}&order=score.desc&limit=${limit}`,
       { headers: sbHeaders() },
     );
     if (!res.ok) return null;
@@ -48,7 +52,7 @@ export async function fetchRank(score: number): Promise<{ rank: number; total: n
   if (!remoteEnabled()) return null;
   try {
     const count = async (filter: string): Promise<number> => {
-      const res = await fetch(`${SUPABASE_URL}/rest/v1/scores?select=id${filter}`, {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/scores?select=id&${NOT_DAILY}${filter}`, {
         headers: { ...sbHeaders(), Prefer: 'count=exact', Range: '0-0' },
       });
       return Number(res.headers.get('content-range')?.split('/')[1] ?? NaN);
@@ -102,4 +106,38 @@ export function addScore(entry: ScoreEntry): ScoreEntry[] {
 
 export function best(): number {
   return loadScores()[0]?.score ?? 0;
+}
+
+// ---------------------------------------------------------------- daily challenge
+
+const DAILY_KEY = 'bluemax-daily';
+
+/** This pilot's own flights of the day's challenge, best first. Yesterday's are forgotten. */
+export function loadDaily(date: string): ScoreEntry[] {
+  try {
+    const kept = JSON.parse(localStorage.getItem(DAILY_KEY) ?? '{}') as { date?: string; scores?: ScoreEntry[] };
+    return kept.date === date && Array.isArray(kept.scores) ? kept.scores : [];
+  } catch {
+    return [];
+  }
+}
+
+export function addDaily(entry: ScoreEntry): void {
+  const scores = [...loadDaily(entry.date), entry].sort((a, b) => b.score - a.score).slice(0, MAX_ENTRIES);
+  localStorage.setItem(DAILY_KEY, JSON.stringify({ date: entry.date, scores }));
+  if (remoteEnabled()) void submitRemote({ ...entry, plane: dailyMark(entry.date) + entry.plane });
+}
+
+/** Everybody's best for the day, or null when the shared board does not answer. */
+export async function fetchDaily(date: string, limit = 10): Promise<ScoreEntry[] | null> {
+  if (!remoteEnabled()) return null;
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/scores?select=name,score,plane,date&plane=like.${dailyMark(date)}*&order=score.desc&limit=${limit}`,
+      { headers: sbHeaders() },
+    );
+    return res.ok ? ((await res.json()) as ScoreEntry[]) : null;
+  } catch {
+    return null;
+  }
 }

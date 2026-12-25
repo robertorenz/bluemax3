@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { Game, type Hud } from './game';
+import { Game, OBJECTIVE_POOL, type Hud } from './game';
+import { CAMPAIGN, DAILY_SECONDS, MISSIONS, dailyFor, goalText, utcDay, type Mission } from './missions';
 import {
   makePlane, makeFoe, ENEMY_FORMS, makeBlimp, makeBridge, makeFactory, makeTank,
   makeShip, makeDepot, makeAAGun, makeCar, makeBuilding, makeCastle, makeWindmill,
@@ -12,6 +13,7 @@ import { SPECIALS } from './specials';
 import { Turntable, thumbUrl } from './turntable';
 import {
   loadScores, addScore, qualifies, best, fetchGlobalScores, fetchRank, remoteEnabled,
+  loadDaily, addDaily, fetchDaily,
   type ScoreEntry,
 } from './highscores';
 
@@ -257,11 +259,11 @@ function planeCard(def: PlaneDef, grid: HTMLElement): HTMLElement {
   desc.className = 'p-desc';
   desc.textContent = `${def.year} · ${def.desc}`;
   card.append(icon, name, desc);
-  const special = SPECIALS[def.id];
+  const special = SPECIALS[def.id]?.blurb ?? (def.era === 'civil' ? `Jobs: ${def.floats ? 'water rescues, ' : ''}supply drops, storm mail` : '');
   if (special) {
     const line = document.createElement('div');
     line.className = 'p-special';
-    line.textContent = special.blurb;
+    line.textContent = def.id === 'catalina' ? `${special}. Rescues crews at sea` : special;
     card.appendChild(line);
   }
 
@@ -320,8 +322,7 @@ let pendingScore: number | null = null;
 const hsEntry = $('hsEntry');
 const hsName = $('hsName') as HTMLInputElement;
 
-function renderList(entries: ScoreEntry[], highlight: ScoreEntry | null): void {
-  const list = $('hsList');
+function renderList(entries: ScoreEntry[], highlight: ScoreEntry | null, list = $('hsList')): void {
   list.innerHTML = '';
   for (const [i, s] of entries.slice(0, 10).entries()) {
     const li = document.createElement('li');
@@ -339,7 +340,20 @@ function renderList(entries: ScoreEntry[], highlight: ScoreEntry | null): void {
   }
 }
 
+/** Today's board: this pilot's own flights at once, everybody's when the shared board answers. */
+function renderDaily(heading: HTMLElement, list: HTMLElement, highlight: ScoreEntry | null): void {
+  const date = utcDay(), own = loadDaily(date);
+  heading.textContent = own.length ? 'YOUR BEST TODAY' : 'NOBODY HAS FLOWN IT HERE YET TODAY';
+  renderList(own, highlight, list);
+  void fetchDaily(date).then((all) => {
+    if (!all) return;
+    heading.textContent = "TODAY'S TOP 10, WORLDWIDE";
+    renderList(all, highlight, list);
+  });
+}
+
 function renderScores(highlight: ScoreEntry | null): void {
+  if (flight.kind === 'daily') return renderDaily($('hsHeading'), $('hsList'), highlight);
   // Local table shows instantly; the shared leaderboard replaces it when it answers.
   $('hsHeading').textContent = 'YOUR TOP 10';
   renderList(loadScores(), highlight);
@@ -364,16 +378,17 @@ function saveHighScore(): void {
   const entry: ScoreEntry = {
     name,
     score: pendingScore,
-    plane: selectedPlane,
-    date: new Date().toISOString().slice(0, 10),
+    plane: flownPlane(),
+    date: flight.kind === 'daily' ? flight.date : utcDay(),
   };
-  addScore(entry);
+  if (flight.kind === 'daily') addDaily(entry);
+  else addScore(entry);
   pendingScore = null;
   hsEntry.classList.add('hidden');
   hsName.blur();
   renderScores(entry);
   updateBest();
-  void fetchRank(entry.score).then((r) => {
+  if (flight.kind === 'free') void fetchRank(entry.score).then((r) => {
     if (r) $('hsRank').textContent = `YOUR GLOBAL RANK: #${r.rank} OF ${r.total}`;
   });
   // Give the remote submit a moment to land, then refresh the global board.
@@ -414,14 +429,28 @@ game.onAchievement = (id, label, bonus) => {
 
 // ---------------------------------------------------------------- game flow
 
+/** What is being flown: a free flight in the chosen aircraft, or one in an aircraft lent for the occasion. */
+type Flight = { kind: 'free' } | { kind: 'mission'; mission: Mission } | { kind: 'daily'; date: string };
+let flight: Flight = { kind: 'free' };
+
+const today = (date = utcDay()) => dailyFor(date, OBJECTIVE_POOL.length);
+
+function flownPlane(): PlaneType {
+  return flight.kind === 'mission' ? flight.mission.plane : flight.kind === 'daily' ? today(flight.date).plane : selectedPlane;
+}
+
 function startGame(): void {
   pendingScore = null;
-  menuEl.classList.add('hidden');
-  overEl.classList.add('hidden');
+  document.querySelectorAll('.overlay').forEach((el) => el.classList.add('hidden'));
   hudEl.classList.remove('hidden');
   updateBest();
-  game.start(selectedPlane);
+  game.start(flownPlane(), flight.kind === 'mission' ? { mission: flight.mission } : flight.kind === 'daily' ? { daily: today(flight.date) } : {});
   updateTouchVisibility();
+}
+
+function fly(next: Flight): void {
+  flight = next;
+  startGame();
 }
 
 const KILL_LABELS: Record<string, string> = {
@@ -431,15 +460,11 @@ const KILL_LABELS: Record<string, string> = {
   depot: 'Fuel depots', windmill: 'Windmills', castle: 'Castles', train: 'Train cars',
   hangar: 'Hangars', tower: 'Control towers', parked: 'Parked planes',
   lighthouse: 'Lighthouses', warship: 'Warships', boss: 'Bosses',
+  supply: 'Supplies delivered', mail: 'Mail runs', rescue: 'Crews rescued',
 };
 
-game.onGameOver = (reason, score, tally) => {
-  $('overReason').textContent = reason;
-  $('finalScore').textContent = score.toLocaleString();
-  $('hsRank').textContent = '';
-
-  // Sortie kill report, biggest hauls first.
-  const stats = $('killStats');
+/** Sortie report, biggest hauls first. */
+function renderTally(stats: HTMLElement, tally: Record<string, number>): void {
   stats.innerHTML = '';
   const entries = Object.entries(tally).sort((a, b) => b[1] - a[1]);
   stats.classList.toggle('hidden', entries.length === 0);
@@ -452,20 +477,31 @@ game.onGameOver = (reason, score, tally) => {
     row.append(label, num);
     stats.appendChild(row);
   }
+}
 
-  // Career XP accumulates across every sortie; new planes may unlock.
+/** Career XP accumulates across every sortie; new planes may unlock. */
+function bankXp(score: number, unlockedEl: HTMLElement): void {
   const prevXp = careerXp;
   careerXp += score;
   localStorage.setItem('bluemax-xp', String(careerXp));
   const fresh = PLANES.filter((p) => p.xp > prevXp && p.xp <= careerXp);
-  const unlockedEl = $('unlocked');
   unlockedEl.classList.toggle('hidden', fresh.length === 0);
   unlockedEl.textContent = fresh.length
     ? `✈ NEW AIRCRAFT UNLOCKED: ${fresh.map((p) => p.label).join(', ')}`
     : '';
   rebuildPlaneCards();
+}
 
-  if (qualifies(score)) {
+game.onGameOver = (reason, score, tally) => {
+  $('overReason').textContent = reason;
+  $('finalScore').textContent = score.toLocaleString();
+  $('hsRank').textContent = '';
+  renderTally($('killStats'), tally);
+  bankXp(score, $('unlocked'));
+  $('changeBtn').textContent = flight.kind === 'daily' ? '✈\u00a0\u00a0HANGAR' : '✈\u00a0\u00a0CHANGE PLANE';
+
+  const placed = flight.kind === 'daily' ? score > 0 && (loadDaily(flight.date).length < 10 || score > loadDaily(flight.date)[9].score) : qualifies(score);
+  if (placed) {
     pendingScore = score;
     hsEntry.classList.remove('hidden');
     hsName.value = localStorage.getItem('bluemax-pilot') ?? '';
@@ -478,13 +514,139 @@ game.onGameOver = (reason, score, tally) => {
   updateTouchVisibility();
 };
 
-$('startBtn').addEventListener('click', startGame);
+// ---------------------------------------------------------------- campaign
+
+const CAMPAIGN_KEY = 'bluemax-campaign';
+const flown = new Set<string>(JSON.parse(localStorage.getItem(CAMPAIGN_KEY) ?? '[]') as string[]);
+/** Missions open one after another. */
+const openMissions = (): number => MISSIONS.findIndex((m) => !flown.has(m.id)) + 1 || MISSIONS.length;
+let briefed: Mission = MISSIONS[openMissions() - 1];
+
+function showThumb(img: HTMLImageElement, plane: PlaneType): void {
+  img.onerror = () => {
+    img.onerror = null;
+    drawMissing(img, PLANE_MAP[plane]);
+  };
+  img.src = thumbUrl(plane, getPlaneStyle());
+}
+
+function brief(m: Mission): void {
+  briefed = m;
+  document.querySelectorAll<HTMLElement>('.mission').forEach((b) => b.classList.toggle('selected', b.dataset.id === m.id));
+  showThumb($('briefThumb') as HTMLImageElement, m.plane);
+  $('briefTitle').textContent = m.title;
+  $('briefPlane').textContent = `${m.year} · ${PLANE_MAP[m.plane].label}`;
+  $('briefBody').textContent = m.brief;
+  $('briefGoals').replaceChildren(...m.goals.map((g) => {
+    const li = document.createElement('li');
+    li.textContent = goalText(g);
+    return li;
+  }));
+}
+
+function openCampaign(): void {
+  const list = $('missionList'), open = openMissions();
+  list.replaceChildren();
+  let n = 0;
+  for (const c of CAMPAIGN) {
+    const head = document.createElement('div'), name = document.createElement('b'), years = document.createElement('span');
+    head.className = 'chapter';
+    name.textContent = c.name.toUpperCase();
+    years.textContent = c.years;
+    head.append(name, years);
+    const row = document.createElement('div');
+    row.className = 'missions';
+    for (const m of c.missions) {
+      const b = document.createElement('button'), title = document.createElement('b'), sub = document.createElement('span');
+      const locked = n++ >= open;
+      b.className = 'mission';
+      b.dataset.id = m.id;
+      b.disabled = locked;
+      title.textContent = `${locked ? '🔒 ' : ''}${n}. ${m.title}`;
+      sub.textContent = `${m.year} · ${PLANE_MAP[m.plane].label}`;
+      if (flown.has(m.id)) {
+        const tick = document.createElement('span');
+        tick.className = 'tick';
+        tick.textContent = '✔';
+        b.append(tick);
+      }
+      b.append(title, sub);
+      b.addEventListener('click', () => brief(m));
+      row.append(b);
+    }
+    list.append(head, row);
+  }
+  $('campaign').classList.remove('hidden');
+  brief(briefed);
+  list.querySelector('.mission.selected')?.scrollIntoView({ block: 'nearest' });
+}
+
+game.onMission = (mission, won, reason, score, tally) => {
+  const at = MISSIONS.indexOf(mission), next = MISSIONS[at + 1], title = $('debriefTitle');
+  title.textContent = won ? 'MISSION COMPLETE' : 'MISSION FAILED';
+  title.classList.toggle('won', won);
+  const first = won && !flown.has(mission.id);
+  if (won) {
+    flown.add(mission.id);
+    localStorage.setItem(CAMPAIGN_KEY, JSON.stringify([...flown]));
+    briefed = next ?? mission;
+  } else briefed = mission;
+  const bonus = first ? 1500 : 0;
+  $('debriefText').textContent = !won ? `${mission.title}: ${reason.toLowerCase()}`
+    : next ? `${mission.title}${bonus ? `. First time: +${bonus.toLocaleString()} XP` : ''}`
+    : 'You have flown from the first fighter to the last. The campaign is won!';
+  $('debriefScore').textContent = score.toLocaleString();
+  renderTally($('debriefStats'), tally);
+  bankXp(score + bonus, $('debriefUnlocked'));
+  $('debriefGo').textContent = !won ? '↻\u00a0\u00a0TRY AGAIN' : next ? '▶\u00a0\u00a0NEXT MISSION' : '↻\u00a0\u00a0FLY AGAIN';
+  $('debriefGo').onclick = () => {
+    if (!won || !next) return startGame();
+    $('debrief').classList.add('hidden');
+    backToMenu();
+    openCampaign();
+  };
+  $('debrief').classList.remove('hidden');
+  updateTouchVisibility();
+};
+
+$('campaignBtn').addEventListener('click', openCampaign);
+$('campaignClose').addEventListener('click', () => $('campaign').classList.add('hidden'));
+$('missionBtn').addEventListener('click', () => fly({ kind: 'mission', mission: briefed }));
+$('debriefList').addEventListener('click', () => {
+  $('debrief').classList.add('hidden');
+  backToMenu();
+  openCampaign();
+});
+
+// ---------------------------------------------------------------- daily challenge
+
+function openDaily(): void {
+  const d = today(), sky = d.sky;
+  $('dailyDate').textContent = `${new Date(`${d.date}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })}: the same flight for everyone`;
+  showThumb($('dailyThumb') as HTMLImageElement, d.plane);
+  $('dailyPlane').textContent = PLANE_MAP[d.plane].label;
+  const when = sky.time < 0.3 ? 'By day' : sky.time < 0.55 ? 'Towards dusk' : sky.time < 0.8 ? 'At night' : 'Before dawn';
+  const what = sky.weather > 0.8 ? 'in a storm' : sky.weather > 0.3 ? 'under cloud' : 'in clear skies';
+  const boss = { airship: 'a giant airship', fortress: 'a flying giant', battleship: 'a battleship' }[d.boss];
+  $('dailyInfo').textContent = `${when}, ${what}. ${DAILY_SECONDS / 60} minutes to score as much as you can, with ${boss} on its way after ninety seconds.`;
+  renderDaily($('dailyHeading'), $('dailyList'), null);
+  $('daily').classList.remove('hidden');
+}
+
+$('dailyBtn').addEventListener('click', openDaily);
+$('dailyClose').addEventListener('click', () => $('daily').classList.add('hidden'));
+$('dailyGo').addEventListener('click', () => fly({ kind: 'daily', date: utcDay() }));
+
+$('startBtn').addEventListener('click', () => fly({ kind: 'free' }));
 $('againBtn').addEventListener('click', startGame);
-$('changeBtn').addEventListener('click', () => {
+function backToMenu(): void {
+  flight = { kind: 'free' };
   overEl.classList.add('hidden');
   menuEl.classList.remove('hidden');
+  game.choosePlane(selectedPlane); // hand back anything borrowed
   showSelected();
-});
+}
+$('changeBtn').addEventListener('click', backToMenu);
 
 function toggleFullscreen(): void {
   if (document.fullscreenElement) void document.exitFullscreen();
@@ -494,9 +656,10 @@ $('fsBtn').addEventListener('click', toggleFullscreen);
 
 window.addEventListener('keydown', (e) => {
   if ((e.target as HTMLElement | null)?.tagName === 'INPUT') return;
-  if (e.key === 'Escape') helpEl.classList.add('hidden');
-  if (helpEl.classList.contains('hidden') === false) return; // help modal is open
-  if (e.key === 'Enter' && game.state !== 'playing') startGame();
+  const sheets = [helpEl, $('campaign'), $('daily')];
+  if (e.key === 'Escape') for (const s of sheets) s.classList.add('hidden');
+  if (sheets.some((s) => !s.classList.contains('hidden')) || !$('debrief').classList.contains('hidden')) return; // a dialog is open
+  if (e.key === 'Enter' && game.state !== 'playing' && (e.target as HTMLElement | null)?.tagName !== 'BUTTON') startGame();
   if (e.key.toLowerCase() === 'f' && !e.repeat) toggleFullscreen();
 });
 
@@ -508,7 +671,7 @@ let touchEnabled = false;
 /** Joystick and buttons appear only on touch devices, and only while flying. */
 function updateTouchVisibility(): void {
   touchEl.classList.toggle('hidden', !(touchEnabled && game.state === 'playing'));
-  $('specialBtn').classList.toggle('hidden', (SPECIALS[selectedPlane]?.kind ?? 'gunners') === 'gunners');
+  $('specialBtn').classList.toggle('hidden', (SPECIALS[flownPlane()]?.kind ?? 'gunners') === 'gunners' && PLANE_MAP[flownPlane()].era !== 'civil');
 }
 
 function enableTouch(): void {

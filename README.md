@@ -71,6 +71,21 @@ fire back. There are no runways out there, so land on a carrier: come in over th
 the deck, lined up left of the island. The wires stop you, the crew refuels, rearms and repairs, and
 the catapult sends you off. Every deck landing scores 500.
 
+**Campaign:** fifteen missions in five chapters, from the Eindecker in 1915 to the F-22. Each has
+two or three goals shown at the top of the screen, and every chapter ends with a boss. The
+aircraft are lent to you, so nothing needs unlocking first. Winning a mission opens the next.
+
+**Daily challenge:** one aircraft, sky, boss and list of objectives a day, the same for everyone,
+changing at midnight UTC. You have four minutes. Scores go on the day's own board: yours on this
+device, and everybody's when the shared leaderboard is online.
+
+**Jobs for the civil aircraft:** instead of targets to destroy they get work to do, one job after
+another:
+
+- **Supplies:** drop crates with X on the canvas crosses. A cross turns green when a crate let go now would land on it.
+- **Storm mail:** land to collect the mail, carry it 2.7 km through gusts and lightning, and land again within 100 seconds.
+- **Rescues** (Beaver, and the Catalina between fights): land on the water near an orange raft and wait while the crew paddles over.
+
 **Battle damage:** the first hit leaves you trailing smoke, the next takes off a wingtip, and
 when one more would finish you the engine burns and fuel leaks faster. Every landing repairs one hit.
 

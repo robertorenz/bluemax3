@@ -263,6 +263,8 @@ export function makeLake(): THREE.Group {
   }
   plants.plant(g);
   g.userData.r = base * 1.35 + 5;
+  /** Distance from the middle to the water's edge in a direction. */
+  g.userData.edge = radius;
   return g;
 }
 

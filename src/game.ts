@@ -3,6 +3,8 @@ import { AudioFx } from './audio';
 import { Ordnance, type Mark, type Range } from './ordnance';
 import { Boss, type BossKind } from './boss';
 import { festive, Santa } from './holiday';
+import { Jobs, makeDropZone, makeRaft, makeSupplies } from './jobs';
+import { DAILY_SECONDS, goalText, meets, type Conditions, type Daily, type Goal, type Mission } from './missions';
 import { Pickups, type Prize } from './pickups';
 import { P } from './palette';
 import type { PlaneModel } from './aircraft/types';
@@ -60,7 +62,7 @@ const FOES: Record<Foe, { hp: number; score: number; speed: number; aces: string
 
 const ACE_NAMES = ['VON RICHTER', 'DER FALKE', 'HIMMELWOLF', 'ROTER BARON', 'EISENHAND'];
 
-const OBJECTIVE_POOL: { key: string; label: string; need: number; bonus: number }[] = [
+export const OBJECTIVE_POOL: { key: string; label: string; need: number; bonus: number }[] = [
   { key: 'tank', label: 'TANKS', need: 3, bonus: 500 },
   { key: 'building', label: 'BUILDINGS', need: 5, bonus: 400 },
   { key: 'bridge', label: 'BRIDGES', need: 2, bonus: 600 },
@@ -171,14 +173,14 @@ type GroundKind =
   | 'building' | 'aagun' | 'runway' | 'factory' | 'tank' | 'depot'
   | 'river' | 'bridge' | 'ship' | 'road' | 'car' | 'castle'
   | 'hill' | 'windmill' | 'canyon' | 'lake'
-  | 'rail' | 'train' | 'hangar' | 'tower' | 'parked' | 'lighthouse' | 'warship' | 'carrier';
+  | 'rail' | 'train' | 'hangar' | 'tower' | 'parked' | 'lighthouse' | 'warship' | 'carrier' | 'dropzone' | 'raft';
 
 /** Lane kinds share the long wandering-strip behavior. */
 const isLane = (k: GroundKind): boolean =>
   k === 'river' || k === 'road' || k === 'canyon' || k === 'rail';
 
 /** Friendly or part of the land: nothing the player drops can hurt it. */
-const isSafe = (k: GroundKind): boolean => k === 'runway' || k === 'carrier' || isLane(k);
+const isSafe = (k: GroundKind): boolean => k === 'runway' || k === 'carrier' || k === 'dropzone' || k === 'raft' || isLane(k);
 
 interface GroundObj {
   group: THREE.Group;
@@ -227,7 +229,7 @@ const STRUCT_HIT: Partial<Record<GroundKind, { r: number; h: number }>> = {
 /** Ground each kind needs clear of trees and hedges: half-width and half-depth. */
 const CLEARING: Partial<Record<GroundKind, [number, number]>> = {
   building: [8, 8], factory: [15, 10], aagun: [6, 6], depot: [10, 8], castle: [18, 18], windmill: [6, 6],
-  hangar: [9, 11], tower: [6, 6], parked: [10, 10], lighthouse: [8, 6], runway: [17, 46],
+  hangar: [9, 11], tower: [6, 6], parked: [10, 10], lighthouse: [8, 6], runway: [17, 46], dropzone: [17, 14],
   river: [11, 0], road: [9, 0], rail: [7, 0], canyon: [74, 0],
 };
 
@@ -256,6 +258,8 @@ const GROUND_STATS: Record<GroundKind, { hp: number; score: number; radius: numb
   road:     { hp: 99, score: 0, radius: 0 },
   runway:   { hp: 99, score: 0, radius: 0 },
   carrier:  { hp: 99, score: 0, radius: 0 },
+  dropzone: { hp: 99, score: 0, radius: 0 },
+  raft:     { hp: 99, score: 0, radius: 0 },
 };
 
 interface Bullet {
@@ -278,6 +282,8 @@ interface Bomb {
   giant?: boolean;
   /** One of a carpet: a smaller burst. */
   light?: boolean;
+  /** Supplies on a parachute. */
+  gift?: boolean;
   vy: number;
   vz: number;
 }
@@ -315,6 +321,8 @@ export interface Hud {
 export class Game {
   state: 'menu' | 'playing' | 'over' = 'menu';
   onGameOver: (reason: string, score: number, tally: Record<string, number>) => void = () => {};
+  /** A campaign mission has ended. */
+  onMission: (mission: Mission, won: boolean, reason: string, score: number, tally: Record<string, number>) => void = () => {};
 
   private audio = new AudioFx();
   private planeType: PlaneType = DEFAULT_PLANE;
@@ -431,7 +439,8 @@ export class Game {
       el.querySelector<HTMLElement>('.bar div')!.style.width = `${s.health * 100}%`;
     },
     over: (beaten, at) => {
-      this.nextBossAt = this.now + 180000;
+      this.nextBossAt = this.now + (this.run ? 12000 : 180000);
+      if (this.goal?.do === 'boss') this.bossDue = this.goal.boss; // it comes round again until it is beaten
       this.nextBiomeAt = Math.min(this.nextBiomeAt, this.now + 20000);
       if (!beaten) return;
       this.award(3000);
@@ -439,10 +448,51 @@ export class Game {
       this.showAlert('★ BOSS DESTROYED!  +3,000');
       this.emitAchv('giant-killer', 'Giant Killer', 1500);
       this.registerKill('boss');
+      this.note('boss', []);
       const y = Math.max(14, at.y);
       for (const [dx, prize] of [[-14, 'life'], [0, 'double'], [14, 'supplies']] as const) this.pickups.release(new THREE.Vector3(this.player.position.x + dx, y, Math.min(at.z, -150) - Math.abs(dx)), prize);
     },
   });
+  private jobs = new Jobs({
+    now: () => this.now,
+    plane: () => this.player.position,
+    scroll: () => this.scroll,
+    place: (kind) => this.placeSpot(kind),
+    exists: (s) => this.groundObjs.some((o) => o.group === s.group),
+    puff: (at, color, size) => this.addPuff(at, color, size, 1.7, new THREE.Vector3((Math.random() - 0.5) * 2, 7, 0)),
+    storm: (on) => {
+      this.weatherTarget = on ? 1 : 0;
+      this.nextWeatherAt = this.now + (on ? 120000 : 40000);
+    },
+    fields: (wait) => { this.nextRunwayAt = this.now + wait; },
+    earn: (points, text) => {
+      this.award(points);
+      this.showAlert(text);
+      this.audio.chime([72, 76, 79], 0.09);
+    },
+    did: (kind) => {
+      this.killTally[kind] = (this.killTally[kind] ?? 0) + 1;
+      this.note('job', [kind]);
+      if (kind === 'rescue') this.emitAchv('lifeguard', 'Lifeguard', 800);
+      if (kind === 'mail') this.emitAchv('postman', 'Neither Snow nor Rain', 800);
+    },
+    finished: (kind) => {
+      if (this.run) return;
+      this.award(500);
+      if (kind === 'supply') this.emitAchv('good-samaritan', 'Good Samaritan', 800);
+      if (kind !== 'mail') this.pickups.release(this.player.position.clone().add(new THREE.Vector3(0, 2, -190)), this.pickPrize());
+    },
+    say: (text) => this.showAlert(text),
+  });
+  private nextGiftAt = 0;
+  /** The campaign mission being flown: which goal is next, and how much of it is done. */
+  private run: { mission: Mission; at: number; have: number } | null = null;
+  private daily: Daily | null = null;
+  private dailyPick = 0;
+  private endAt = Infinity;
+  /** A mission is won and about to close. */
+  private wonAt = 0;
+  private nextHelpAt = 0;
   private nextBossAt = 0;
   private bossDue: BossKind | null = null;
   /** How long to stay over open sea once the last roads and rivers are behind; 0 when not going there. */
@@ -846,6 +896,17 @@ export class Game {
   }
 
   private pickObjective(fresh = false): void {
+    if (this.run || (!this.daily && this.def.era === 'civil')) {
+      this.objective = null;
+      this.updateObjectiveHud();
+      return;
+    }
+    if (this.daily) {
+      const o = this.daily.order;
+      this.objective = { ...OBJECTIVE_POOL[o[this.dailyPick++ % o.length]], have: 0 };
+      this.updateObjectiveHud();
+      return;
+    }
     const prev = this.objective?.key;
     let pick = OBJECTIVE_POOL[Math.floor(Math.random() * OBJECTIVE_POOL.length)];
     while (pick.key === prev) pick = OBJECTIVE_POOL[Math.floor(Math.random() * OBJECTIVE_POOL.length)];
@@ -856,8 +917,16 @@ export class Game {
 
   private updateObjectiveHud(): void {
     const el = document.getElementById('objective');
-    const ob = this.objective;
-    if (el && ob) el.textContent = `🎯 DESTROY ${ob.need} ${ob.label} (${ob.have}/${ob.need})`;
+    if (!el) return;
+    const ob = this.objective, goal = this.goal, run = this.run;
+    let text = ob ? `🎯 DESTROY ${ob.need} ${ob.label} (${ob.have}/${ob.need})` : '✈ FREE FLIGHT';
+    if (run) text = goal ? `${run.at + 1}/${run.mission.goals.length}  ${this.jobs.text ?? `🎯 ${goalText(goal)}`}${goal.do !== 'job' && goal.need > 1 ? ` (${run.have}/${goal.need})` : ''}` : '★ MISSION COMPLETE';
+    else if (this.jobs.text) text = this.jobs.text;
+    if (this.daily) {
+      const s = Math.max(0, Math.ceil((this.endAt - this.now) / 1000));
+      text = `⏱ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}  ${text}`;
+    }
+    if (el.textContent !== text) el.textContent = text;
   }
 
   private registerKill(key: string, tallyKey = key): void {
@@ -868,6 +937,7 @@ export class Game {
     if (key === 'balloon' && ++this.balloonKills >= 2) this.emitAchv('balloon-buster', 'Balloon Buster', 500);
     if (key === 'zeppelin') this.emitAchv('zeppelin-down', 'Zeppelin Down', 500);
     if (this.score >= 2000) this.emitAchv('high-roller', 'High Roller (2,000 in one sortie)', 500);
+    this.note('kill', [key, tallyKey]);
     const ob = this.objective;
     if (ob && key === ob.key) {
       ob.have++;
@@ -881,6 +951,128 @@ export class Game {
     }
   }
 
+  // ---------------------------------------------------------- missions
+
+  private get goal(): Goal | null {
+    return this.run?.mission.goals[this.run.at] ?? null;
+  }
+
+  /** Something happened that a mission may be waiting for. */
+  private note(act: Goal['do'], keys: string[]): void {
+    const run = this.run, goal = this.goal;
+    if (!run || !goal || this.state !== 'playing' || !meets(goal, act, keys)) return;
+    if (++run.have >= goal.need) {
+      run.at++;
+      run.have = 0;
+      this.award(500);
+      if (this.goal) {
+        this.showAlert(`✔ DONE!  NEXT: ${goalText(this.goal)}`);
+        this.audio.chime([67, 72, 76], 0.1);
+        this.openGoal();
+      } else {
+        this.wonAt = this.now + 3000;
+        this.showAlert('★ MISSION COMPLETE');
+        this.audio.chime([60, 64, 67, 72, 76, 79, 84], 0.12);
+      }
+    }
+    this.updateObjectiveHud();
+  }
+
+  /** Set the world up for the goal that has just come up. */
+  private openGoal(): void {
+    const g = this.goal;
+    this.nextBossAt = Infinity;
+    this.bossDue = null;
+    this.nextHelpAt = this.now + 1500;
+    if (g?.do === 'boss') {
+      this.bossDue = g.boss;
+      this.nextBossAt = this.now + 5000;
+    } else if (g?.do === 'job') this.jobs.begin(g.job, g.need);
+    else if (g?.do === 'land' && g.on === 'runway') this.nextRunwayAt = Math.min(this.nextRunwayAt, this.now + 3000);
+  }
+
+  /** See that what the mission asks for keeps turning up. */
+  private helpGoal(): void {
+    const g = this.goal;
+    if (!g || this.now < this.nextHelpAt) return;
+    this.nextHelpAt = this.now + 3500;
+    const key = g.do === 'kill' ? g.key : '';
+    if (key === 'warship' || (g.do === 'land' && g.on === 'deck')) {
+      if (this.currentBiome !== 'ocean') this.seaFor ||= 90000;
+      else this.nextBiomeAt = Math.max(this.nextBiomeAt, this.now + 40000);
+      return;
+    }
+    // Anything on land: leave the sea behind.
+    const ashore = g.do === 'land' || (g.do === 'job' && g.job !== 'rescue') || key in { tank: 1, aagun: 1, depot: 1, balloon: 1 };
+    if (ashore && this.currentBiome === 'ocean') this.nextBiomeAt = 0;
+    const flying = (kind: EnemyKind): boolean => this.enemies.some((e) => e.kind === kind && !e.boss && e.group.position.z < PLAYER_Z - 40);
+    if (key === 'ace') {
+      if (!this.enemies.some((e) => e.ace)) this.spawnAce();
+    } else if (key === 'bomber') {
+      if (!flying('bomber')) this.spawnFormation();
+    } else if (key === 'balloon') {
+      if (!flying('balloon') && this.shoreAt(-480) < 0) this.spawnEnemy('balloon');
+    } else if (key === 'plane') {
+      if (this.enemies.filter((e) => e.group.position.z < PLAYER_Z - 60).length < 2) this.nextEnemyAt = Math.min(this.nextEnemyAt, this.now + 300);
+    } else if (key === 'tank' || key === 'aagun' || key === 'depot') {
+      if (this.groundObjs.filter((o) => o.kind === key && !o.dead && o.group.position.z < -200 && Math.abs(o.group.position.x - this.player.position.x) < 70).length < 2) this.spawnGroundObj(key);
+    }
+  }
+
+  /** Set the season of the sky and the country below it. */
+  private setConditions(c: Conditions): void {
+    if (c.biome) this.currentBiome = c.biome;
+    this.nextBiomeAt = this.now + 70000;
+    this.seaFor = 0;
+    this.weather = this.weatherTarget = c.weather ?? 0;
+    this.nextWeatherAt = this.now + 120000;
+    this.dayPhase = (c.time ?? 0.1) * Math.PI * 2;
+  }
+
+  /** A drop zone in the fields, or a raft on the nearest water. */
+  private placeSpot(kind: 'dropzone' | 'raft'): GroundObj | null {
+    let x = this.nearX(38), z = -505;
+    if (kind === 'dropzone') {
+      if (this.blocksRunwayLane('dropzone', x, 6)) return null;
+    } else {
+      const shore = Math.min(...[-470, -505, -540].map((q) => this.shoreAt(q)));
+      if (shore > -110) x = Math.min(x, shore - 24);
+      else {
+        // Inland they are waiting on a lake big enough to land on.
+        if (this.blocksRunwayLane('lake', x, 34)) return null;
+        let lake = makeLake();
+        for (let i = 0; i < 30 && lake.userData.r < 27; i++) {
+          disposeGroup(lake);
+          lake = makeLake();
+        }
+        z = -530;
+        lake.scale.set(1.75, 1, 1.75);
+        lake.userData.r *= 1.75;
+        lake.position.set(x, 0, z);
+        this.scene.add(lake);
+        this.groundObjs.push({ group: lake, kind: 'lake', hp: 99, fireAt: Infinity, hillR: lake.userData.r });
+        z -= 5;
+      }
+    }
+    const group = kind === 'dropzone' ? makeDropZone() : makeRaft();
+    group.position.set(x, 0, z);
+    this.scene.add(group);
+    const o: GroundObj = { group, kind, hp: 99, fireAt: Infinity };
+    this.groundObjs.push(o);
+    return o;
+  }
+
+  /** Civil aircraft carry supplies where others have a special weapon. */
+  private dropSupplies(): void {
+    if (this.def.era !== 'civil' || !this.keys.has('x') || this.now < this.nextGiftAt || this.alt < 4) return;
+    this.nextGiftAt = this.now + 1100;
+    const p = this.player.position, mesh = makeSupplies();
+    mesh.position.set(p.x, p.y - 1, p.z);
+    this.scene.add(mesh);
+    this.bombs.push({ mesh, vy: 0, vz: 0, gift: true });
+    this.audio.bombWhistle(0.3);
+  }
+
   private emitAchv(id: string, label: string, bonus: number): void {
     if (this.achFired.has(id)) return;
     this.achFired.add(id);
@@ -889,8 +1081,12 @@ export class Game {
 
   // ------------------------------------------------------------- lifecycle
 
-  start(plane?: PlaneType): void {
+  start(plane?: PlaneType, order: { mission?: Mission; daily?: Daily } = {}): void {
     if (plane && plane !== this.planeType) this.choosePlane(plane);
+    this.run = order.mission ? { mission: order.mission, at: 0, have: 0 } : null;
+    this.daily = order.daily ?? null;
+    this.dailyPick = this.wonAt = this.nextGiftAt = 0;
+    this.endAt = this.daily ? this.now + DAILY_SECONDS * 1000 : Infinity;
     // Clear any leftover entities from the previous sortie.
     for (const e of this.enemies) this.dropPlane(e.group);
     for (const o of this.groundObjs) this.dropGround(o);
@@ -951,6 +1147,13 @@ export class Game {
     this.killTally = {};
     this.canyonLow = 0;
     this.photo = false;
+    const sky = this.run ? this.run.mission.sky ?? {} : this.daily?.sky;
+    if (sky) this.setConditions(sky);
+    if (this.daily) {
+      this.nextBossAt = this.now + 90000;
+      this.bossDue = this.daily.boss;
+    }
+    this.jobs.reset(this.run || this.daily ? [] : this.def.era === 'civil' ? (this.def.floats ? ['rescue', 'supply', 'mail'] : ['supply', 'mail']) : this.def.floats ? ['rescue'] : []);
     this.pickObjective(true);
     document.getElementById('objective')?.classList.remove('hidden');
     this.player.position.set(0, this.alt, PLAYER_Z);
@@ -966,6 +1169,10 @@ export class Game {
     this.audio.startMusic();
     this.warmModels();
     this.state = 'playing';
+    if (this.run) {
+      this.openGoal();
+      this.updateObjectiveHud();
+    }
   }
 
   /** Build each enemy airframe once up front so its skins are cached before the first spawn. */
@@ -1088,8 +1295,14 @@ export class Game {
       this.ordnance.update(dt, this.keys.has('x'), this.mode === 'flying');
       this.pickups.update(dt, this.mode === 'flying');
       if (this.snowy) this.santa.update(dt, this.mode === 'flying');
+      this.jobs.update(dt, this.mode === 'landing' && this.pad === 'water' && this.alt < 1);
+      this.dropSupplies();
+      this.helpGoal();
       this.updateWear();
+      this.updateObjectiveHud();
       this.updateHud();
+      if (this.wonAt && this.now > this.wonAt) this.close('MISSION COMPLETE');
+      else if (this.now > this.endAt) this.close('TIME UP');
     }
 
     this.updateTerrain(dt);
@@ -1160,7 +1373,7 @@ export class Game {
         !this.activeRunway || this.activeRunway.group.position.z > this.player.position.z + 18;
       // Away from a runway it stays put until fully loaded, or until told to climb.
       const leave = this.pad
-        ? this.keys.has('ArrowUp') || (this.fuel >= 100 && this.bombsLeft >= this.maxBombs && !this.repairing)
+        ? this.keys.has('ArrowUp') || (this.fuel >= 100 && this.bombsLeft >= this.maxBombs && !this.repairing && !this.jobs.boarding)
         : (this.fuel >= 100 && !this.repairing) || runwayEnding;
       if (leave) {
         this.mode = 'takeoff';
@@ -1207,6 +1420,10 @@ export class Game {
       this.alt -= stats.dive * dt;
       pitch = -0.3; // nose down
     }
+
+    const gust = this.jobs.gust();
+    p.x += gust.x * dt;
+    this.alt = Math.min(MAX_ALT, this.alt + (this.alt > 5 ? gust.y : 0) * dt);
 
     const reach = LATERAL_RANGE + (this.orbit ? ORBIT_R * 1.5 : 0);
     p.x = THREE.MathUtils.clamp(p.x, -reach, reach);
@@ -1396,6 +1613,8 @@ export class Game {
     this.showAlert('⚓ DECK LANDING!  +500');
     this.audio.chime([74, 79], 0.1);
     this.emitAchv('tailhook', 'Tailhook', 1000);
+    this.jobs.touchdown();
+    this.note('land', ['deck']);
   }
 
   private nearRunway(x: number, z: number): boolean {
@@ -1425,8 +1644,13 @@ export class Game {
       if (run) break;
       const dx = x - o.group.position.x, dz = z - o.group.position.z;
       if (o.kind === 'lake') {
-        const r = o.hillR! * 0.52; // well inside its uneven shore
-        if (Math.hypot(dx, dz) < r) run = THREE.MathUtils.clamp((dz + Math.sqrt(r * r - dx * dx)) * 0.65, 4, SET_DOWN);
+        // Inside its uneven shore, with some water left ahead.
+        const edge = (x: number, z: number): number => (o.group.userData.edge as (a: number) => number)(Math.atan2(z, x)) * o.group.scale.x - 2;
+        const wet = (d: number): boolean => Math.hypot(dx, dz - d) < edge(dx, dz - d);
+        if (wet(0) && wet(4)) {
+          run = 4;
+          while (run < SET_DOWN && wet(run + 3)) run += 1;
+        }
       } else if (o.kind === 'river' && o.river && Math.abs(dz) < RIVER_LEN / 2 - 90) {
         if (Math.abs(dx - riverXAt(o.river, dz)) < RIVER_WIDTH / 2 - 1) run = 12;
       }
@@ -1653,6 +1877,8 @@ export class Game {
     this.alt = 0.45;
     this.hud.refuel.textContent = 'REFUELING';
     this.hud.refuel.classList.remove('hidden');
+    this.jobs.touchdown();
+    this.note('land', ['runway']);
   }
 
   // ------------------------------------------------------------- spawning
@@ -1660,7 +1886,7 @@ export class Game {
   private updateSpawns(): void {
     this.callBoss();
     if (this.now > this.nextEnemyAt) {
-      this.nextEnemyAt = this.now + (2300 + Math.random() * 2200) * (this.boss.active ? 2.6 : 1);
+      this.nextEnemyAt = this.now + (2300 + Math.random() * 2200) * (this.boss.active ? 2.6 : this.jobs.kind ? 1.7 : 1);
       this.spawnEnemy();
     }
     if (this.now > this.nextGroundAt) {
@@ -1699,7 +1925,7 @@ export class Game {
       this.spawnFormation();
       this.nextFormationAt = this.now + 100000 + Math.random() * 60000;
     }
-    if (this.now > this.nextAceAt && !this.boss.active) {
+    if (this.now > this.nextAceAt && !this.boss.active && this.jobs.kind !== 'mail') {
       this.spawnAce();
       this.nextAceAt = this.now + 150000 + Math.random() * 90000;
     }
@@ -1806,11 +2032,11 @@ export class Game {
     return (Math.random() - 0.5) * 2 * LATERAL_RANGE;
   }
 
-  private spawnEnemy(): void {
+  private spawnEnemy(only?: EnemyKind): void {
     const roll = Math.random();
-    const kind: EnemyKind =
-      roll >= 0.84 && this.shoreAt(-480) > 0 ? 'blimp' : // no balloon can be moored at sea
-      roll < 0.36 ? 'bi' : roll < 0.53 ? 'mono' : roll < 0.7 ? 'tri' : roll < 0.84 ? 'blimp' : 'balloon';
+    const kind: EnemyKind = only ??
+      (      roll >= 0.84 && this.shoreAt(-480) > 0 ? 'blimp' : // no balloon can be moored at sea
+      roll < 0.36 ? 'bi' : roll < 0.53 ? 'mono' : roll < 0.7 ? 'tri' : roll < 0.84 ? 'blimp' : 'balloon');
     const foe = kind === 'blimp' || kind === 'balloon' ? null : this.foe;
     const info = { ...ENEMY_INFO[kind], ...(foe && FOES[foe]) };
 
@@ -2602,10 +2828,13 @@ export class Game {
       const pos = b.mesh.position;
       pos.y += b.vy * dt;
       pos.z += b.vz * dt;
-      b.mesh.rotation.x = Math.PI / 2 - Math.min(Math.PI / 2, -b.vy * 0.06); // noses over as it falls
+      if (!b.gift) b.mesh.rotation.x = Math.PI / 2 - Math.min(Math.PI / 2, -b.vy * 0.06); // noses over as it falls
 
       if (pos.y <= 0.4) {
-        if (b.light) this.blast(pos, 10, 2, 12);
+        if (b.gift) {
+          if (!this.jobs.landed(pos)) this.spawnSmoke(pos.clone().setY(-0.5), 0.5);
+          for (let k = 0; k < 6; k++) this.addPuff(pos, 0xe9e2cf, 1, 0.7, new THREE.Vector3((Math.random() - 0.5) * 12, 3, (Math.random() - 0.5) * 12));
+        } else if (b.light) this.blast(pos, 10, 2, 12);
         else this.detonate(pos, b.giant);
         this.drop(b.mesh);
         this.bombs.splice(i, 1);
@@ -2806,7 +3035,9 @@ export class Game {
       for (const { biome, weight } of BIOMES) {
         roll -= weight;
         if (roll <= 0) {
-          if (biome === 'ocean') this.seaFor = 55000 + Math.random() * 20000;
+          // A mission goes to sea only when its orders say so.
+          if (biome === 'ocean' && this.run) this.currentBiome = 'meadow';
+          else if (biome === 'ocean') this.seaFor = 55000 + Math.random() * 20000;
           else this.currentBiome = biome;
           break;
         }
@@ -2994,7 +3225,7 @@ export class Game {
   }
 
   private playerHit(crash: boolean): void {
-    if (this.now < this.invulnUntil && !crash) return;
+    if ((this.now < this.invulnUntil && !crash) || this.wonAt) return;
     this.lastHitAt = this.now;
     this.invulnUntil = this.now + 1600;
     this.explode(this.player.position, crash ? 30 : 12);
@@ -3005,15 +3236,22 @@ export class Game {
   }
 
   private gameOver(reason: string): void {
-    if (this.state !== 'playing') return;
+    if (this.state !== 'playing' || this.wonAt) return;
+    this.player.visible = false;
+    this.explode(this.player.position, 36);
+    this.close(reason);
+  }
+
+  /** The flight is over, one way or another. */
+  private close(reason: string): void {
     this.state = 'over';
     this.photo = false;
     document.getElementById('objective')?.classList.add('hidden');
     document.getElementById('photoHint')?.classList.add('hidden');
-    this.player.visible = false;
-    this.explode(this.player.position, 36);
     this.hud.refuel.classList.add('hidden');
-    this.onGameOver(reason, this.score, { ...this.killTally });
+    document.getElementById('boss')?.classList.add('hidden');
+    if (this.run) this.onMission(this.run.mission, !!this.wonAt, reason, this.score, { ...this.killTally });
+    else this.onGameOver(reason, this.score, { ...this.killTally });
   }
 
   /** The last hit it can take has set it alight. */
@@ -3120,8 +3358,12 @@ export class Game {
     this.hud.bombs.textContent = `💣 ${bombCount}`;
     this.hud.bombs.style.color = bombCount <= Math.min(5, this.maxBombs / 6) ? 'var(--danger)' : 'var(--text)';
     const special = SPECIALS[this.planeType], ready = Math.floor(this.ordnance.ready);
-    const armed = !!special && special.kind !== 'gunners';
-    this.hud.special.classList.toggle('hidden', !armed);
+    const armed = !!special && special.kind !== 'gunners', civil = this.def.era === 'civil';
+    this.hud.special.classList.toggle('hidden', !armed && !civil);
+    if (civil) {
+      this.hud.special.textContent = '📦 X';
+      this.hud.special.style.color = this.now > this.nextGiftAt ? 'var(--accent)' : 'var(--text-dim)';
+    }
     if (armed) {
       const left = this.ordnance.left;
       this.hud.special.textContent = left ? `🔥 ${Math.ceil(left)}s` : ready ? `🚀 ${ready}` : `🚀 ${Math.floor((this.ordnance.ready % 1) * 100)}%`;

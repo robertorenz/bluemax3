@@ -260,7 +260,7 @@
       white-space: nowrap;
     }
     #hsRank { font-size: 12px; color: var(--accent); margin: -12px 0 14px; letter-spacing: 1px; }
-    #killStats {
+    .kill-stats {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 3px 22px;
@@ -270,8 +270,8 @@
       color: var(--text-dim);
       text-align: left;
     }
-    #killStats div { display: flex; justify-content: space-between; }
-    #killStats b { color: var(--accent); font-weight: 700; }
+    .kill-stats div { display: flex; justify-content: space-between; }
+    .kill-stats b { color: var(--accent); font-weight: 700; }
     #refuel {
       position: absolute;
       top: 90px; left: 50%;
@@ -359,6 +359,38 @@
       margin-left: 10px;
     }
     button.secondary:hover { border-color: var(--steel); filter: none; }
+    /* Rows of buttons stay in view at the foot of a dialog that scrolls */
+    .menu-buttons { position: sticky; bottom: -36px; z-index: 2; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 0 -40px -36px; padding: 14px 20px 22px; background: var(--panel); box-shadow: 0 -10px 14px -6px rgba(16, 25, 33, 0.7); }
+    .menu-buttons button { margin: 0; padding: 12px 18px; font-size: 15px; }
+    .menu-buttons #startBtn { padding: 12px 30px; }
+
+    /* ---------- Campaign and daily challenge ---------- */
+    #campaign .modal { width: 720px; padding: 28px 40px 36px; }
+    #campaign .sub { margin-bottom: 14px; }
+    #missionList { max-height: 292px; overflow-y: auto; margin-bottom: 14px; padding-right: 4px; text-align: left; }
+    #missionList::-webkit-scrollbar { width: 8px; }
+    #missionList::-webkit-scrollbar-thumb { background: var(--panel-border); border-radius: 4px; }
+    .chapter { display: flex; justify-content: space-between; align-items: baseline; padding: 8px 2px 5px; border-bottom: 1px solid var(--panel-border); margin-bottom: 6px; }
+    .chapter b { font-size: 12px; letter-spacing: 1.5px; color: var(--accent); }
+    .chapter span { font-size: 11px; color: var(--text-dim); }
+    .missions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 6px; }
+    .mission { font: inherit; letter-spacing: 0; text-align: left; margin: 0; padding: 9px 11px; background: transparent; color: var(--text); border: 1px solid var(--panel-border); border-radius: 8px; }
+    .mission:hover:not(:disabled) { border-color: var(--steel); filter: none; }
+    .mission.selected { border-color: var(--accent); background: rgba(232, 163, 61, 0.08); }
+    .mission:disabled { opacity: 0.5; cursor: not-allowed; }
+    .mission b { display: block; font-size: 13px; }
+    .mission span { font-size: 11px; color: var(--text-dim); }
+    .mission .tick { float: right; color: var(--good); font-size: 13px; font-weight: 800; }
+    #briefing { display: flex; gap: 18px; align-items: center; text-align: left; border: 1px solid var(--panel-border); border-radius: 8px; padding: 12px 16px; margin-bottom: 16px; }
+    #briefThumb { width: 170px; height: 100px; object-fit: contain; flex: none; }
+    #briefTitle { font-size: 17px; font-weight: 800; color: var(--accent); }
+    #briefPlane { font-size: 12px; color: var(--text-dim); margin-bottom: 6px; }
+    #briefBody { font-size: 13px; line-height: 1.5; margin: 0 0 8px; }
+    #briefGoals { margin: 0; padding-left: 20px; font-size: 12px; font-weight: 700; letter-spacing: 0.4px; line-height: 1.6; }
+    #debriefTitle.won { color: var(--good); }
+    #dailyThumb { display: block; width: 240px; height: 120px; object-fit: contain; margin: 0 auto 6px; }
+    #dailyPlane { font-size: 18px; font-weight: 800; color: var(--accent); margin-bottom: 6px; }
+    #dailyInfo { font-size: 13px; line-height: 1.6; margin-bottom: 16px; }
 
     /* ---------- Plane selection ---------- */
     #menu .modal { width: 680px; }
@@ -485,25 +517,25 @@
     }
     #hsName:focus { border-color: var(--accent); }
     #hsSave { padding: 9px 18px; font-size: 13px; margin-left: 8px; }
-    #hsList {
+    .scores {
       list-style: none;
       margin: 0 auto 20px;
       max-width: 260px;
       font-size: 13px;
       font-variant-numeric: tabular-nums;
     }
-    #hsList li {
+    .scores li {
       display: flex;
       justify-content: space-between;
       padding: 2px 6px;
       color: var(--text-dim);
       border-radius: 4px;
     }
-    #hsList li .hs-name { color: var(--text); font-weight: 600; }
-    #hsList li.latest { background: rgba(232, 163, 61, 0.12); }
-    #hsList li.latest .hs-name, #hsList li.latest .hs-score { color: var(--accent); }
+    .scores li .hs-name { color: var(--text); font-weight: 600; }
+    .scores li.latest { background: rgba(232, 163, 61, 0.12); }
+    .scores li.latest .hs-name, .scores li.latest .hs-score { color: var(--accent); }
     #best { font-size: 13px; color: var(--text-dim); font-weight: 600; }
-    #unlocked {
+    .unlocked {
       margin: -8px 0 14px;
       font-size: 13px;
       font-weight: 700;
@@ -524,6 +556,17 @@
       #stickNub { width: 46px; height: 46px; margin: -23px 0 0 -23px; }
       .touch-btn { width: 64px; height: 64px; font-size: 24px; }
       .touch-buttons { right: 14px; bottom: 18px; gap: 12px; }
+    }
+    @media (max-width: 760px) {
+      #campaign .modal, #daily .modal, #debrief .modal { width: auto; max-width: calc(100vw - 20px); padding: 20px 16px; }
+      .missions { grid-template-columns: 1fr; }
+      #briefing { flex-direction: column; text-align: center; padding: 10px; gap: 6px; }
+      #briefGoals { text-align: left; }
+      .menu-buttons { gap: 8px; margin: 0 -16px -20px; bottom: -20px; padding: 12px 10px 14px; }
+      .menu-buttons button, .menu-buttons #startBtn { padding: 11px 14px; font-size: 13px; }
+    }
+    @media (max-height: 480px) {
+      #missionList { max-height: none; overflow: visible; }
     }
     @media (max-width: 480px) {
       #alert { width: 94vw; white-space: normal; text-align: center; font-size: 18px; letter-spacing: 2px; }
@@ -606,8 +649,12 @@
           line up with a runway and dive to touch down, refuel, and take off again.<br />
           Some aircraft have tricks of their own: read their cards.
         </div>
-        <button id="startBtn">▶&nbsp;&nbsp;TAKE OFF</button>
-        <button id="helpBtn" class="secondary">🎯&nbsp;&nbsp;SCORING</button>
+        <div class="menu-buttons">
+          <button id="startBtn">▶&nbsp;&nbsp;TAKE OFF</button>
+          <button id="campaignBtn" class="secondary">🎖&nbsp;&nbsp;CAMPAIGN</button>
+          <button id="dailyBtn" class="secondary">📅&nbsp;&nbsp;DAILY</button>
+          <button id="helpBtn" class="secondary">🎯&nbsp;&nbsp;SCORING</button>
+        </div>
       </div>
     </div>
 
@@ -620,20 +667,72 @@
       </div>
     </div>
 
+    <div id="campaign" class="overlay hidden">
+      <div class="modal wide">
+        <h1 class="help-title">CAMPAIGN</h1>
+        <div class="sub">From the first fighter to the last. The aircraft are lent to you.</div>
+        <div id="missionList"></div>
+        <div id="briefing">
+          <img id="briefThumb" alt="" draggable="false" />
+          <div class="brief-text">
+            <div id="briefTitle"></div>
+            <div id="briefPlane"></div>
+            <p id="briefBody"></p>
+            <ol id="briefGoals"></ol>
+          </div>
+        </div>
+        <div class="menu-buttons">
+          <button id="missionBtn">▶&nbsp;&nbsp;FLY MISSION</button>
+          <button id="campaignClose" class="secondary">✕&nbsp;&nbsp;CLOSE</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="debrief" class="overlay hidden">
+      <div class="modal">
+        <h2 id="debriefTitle"></h2>
+        <div id="debriefText" class="sub"></div>
+        <div class="final-label">MISSION SCORE</div>
+        <div class="final" id="debriefScore">0</div>
+        <div id="debriefStats" class="kill-stats hidden"></div>
+        <div id="debriefUnlocked" class="unlocked hidden"></div>
+        <div class="menu-buttons">
+          <button id="debriefGo"></button>
+          <button id="debriefList" class="secondary">🎖&nbsp;&nbsp;CAMPAIGN</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="daily" class="overlay hidden">
+      <div class="modal">
+        <h1 class="help-title">DAILY</h1>
+        <div id="dailyDate" class="sub"></div>
+        <img id="dailyThumb" alt="" draggable="false" />
+        <div id="dailyPlane"></div>
+        <div id="dailyInfo"></div>
+        <div id="dailyHeading" class="final-label"></div>
+        <ol id="dailyList" class="scores"></ol>
+        <div class="menu-buttons">
+          <button id="dailyGo">▶&nbsp;&nbsp;FLY</button>
+          <button id="dailyClose" class="secondary">✕&nbsp;&nbsp;CLOSE</button>
+        </div>
+      </div>
+    </div>
+
     <div id="gameover" class="overlay hidden">
       <div class="modal">
         <h2 id="overReason">SHOT DOWN</h2>
         <div class="final-label">FINAL SCORE</div>
         <div class="final" id="finalScore">0</div>
-        <div id="killStats" class="hidden"></div>
-        <div id="unlocked" class="hidden"></div>
+        <div id="killStats" class="kill-stats hidden"></div>
+        <div id="unlocked" class="unlocked hidden"></div>
         <div id="hsEntry" class="hidden">
           <div class="hs-label">NEW HIGH SCORE — ENTER YOUR INITIALS</div>
           <input id="hsName" maxlength="3" placeholder="ACE" autocomplete="off" spellcheck="false" />
           <button id="hsSave">SAVE</button>
         </div>
         <div id="hsHeading" class="final-label"></div>
-        <ol id="hsList"></ol>
+        <ol id="hsList" class="scores"></ol>
         <div id="hsRank"></div>
         <button id="againBtn">↻&nbsp;&nbsp;FLY AGAIN</button>
         <button id="changeBtn" class="secondary">✈&nbsp;&nbsp;CHANGE PLANE</button>
