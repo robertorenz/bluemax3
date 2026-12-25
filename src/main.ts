@@ -341,11 +341,13 @@ function renderList(entries: ScoreEntry[], highlight: ScoreEntry | null): void {
 
 function renderScores(highlight: ScoreEntry | null): void {
   // Local table shows instantly; the shared leaderboard replaces it when it answers.
-  $('hsHeading').textContent = remoteEnabled() ? 'GLOBAL TOP 10' : 'TOP 10';
+  $('hsHeading').textContent = 'YOUR TOP 10';
   renderList(loadScores(), highlight);
   if (remoteEnabled()) {
     void fetchGlobalScores().then((global) => {
-      if (global && global.length) renderList(global, highlight);
+      if (!global) return; // offline: these stay the pilot's own
+      $('hsHeading').textContent = 'GLOBAL TOP 10';
+      renderList(global, highlight);
     });
   }
 }

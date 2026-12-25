@@ -415,6 +415,24 @@ export class AudioFx {
     src.stop(t + 0.85);
   }
 
+  /** A short run of notes: pickups, sleigh bells, warnings. */
+  chime(notes: number[], step = 0.09, type: OscillatorType = 'triangle', level = 0.16): void {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    notes.forEach((m, i) => {
+      const t = ctx.currentTime + i * step;
+      const osc = ctx.createOscillator(), g = ctx.createGain();
+      osc.type = type;
+      osc.frequency.value = midiHz(m);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(level, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.001, t + step * 2.6);
+      osc.connect(g).connect(this.sfx);
+      osc.start(t);
+      osc.stop(t + step * 2.7);
+    });
+  }
+
   explosion(big = false): void {
     if (!this.ctx) return;
     const ctx = this.ctx;

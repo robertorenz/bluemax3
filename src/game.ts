@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { AudioFx } from './audio';
 import { Ordnance, type Range } from './ordnance';
+import { festive, Santa } from './holiday';
+import { Pickups, type Prize } from './pickups';
 import { P } from './palette';
 import type { PlaneModel } from './aircraft/types';
 import {
@@ -17,6 +19,7 @@ import {
 } from './models';
 import { PLANE_MAP, DEFAULT_PLANE, JET_VOICES, bomberOf, foeOf, type Foe, type PlaneDef, type PlaneType } from './planes';
 import { SPECIALS } from './specials';
+import { halfSpan, Wear } from './wear';
 
 export type { PlaneType };
 
@@ -135,6 +138,7 @@ const PLAYER_Z = -48;     // plane sits well ahead of the camera so bomb impacts
 const MAX_ALT = 38;
 const MIN_SAFE_ALT = 0.6; // below this off-runway = crash
 const GRAVITY = 25;
+const REPAIR_TIME = 0.45;  // seconds on the ground to mend one hit
 const SET_DOWN = 20;      // ground covered while a hovering plane or flying boat comes to rest
 const ORBIT_R = 34;       // the gunship's circle around its target, and how high it flies it
 const ORBIT_ALT = 24;
@@ -253,6 +257,8 @@ interface Bullet {
   shell?: boolean;
   /** Special rounds: they do this much harm and need only pass close. */
   hot?: number;
+  /** Fired by the player's own guns. */
+  own?: boolean;
   dieAt: number;
 }
 
@@ -357,6 +363,44 @@ export class Game {
   private bullets: Bullet[] = [];
   private bombs: Bomb[] = [];
   private ordnance = new Ordnance<AirEnemy, GroundObj>(this.ordnanceRange());
+  private pickups = new Pickups({
+    scene: this.scene,
+    plane: () => this.player.position,
+    drop: (o) => this.drop(o),
+    take: (prize, at) => this.takePrize(prize, at),
+  });
+  private wear = new Wear();
+  private snowy = festive();
+  private santa = new Santa({
+    scene: this.scene,
+    plane: () => this.player.position,
+    drop: (o) => this.drop(o),
+    sparkle: (at) => this.addPuff(at, 0xffdf8a, 0.75, 0.9, new THREE.Vector3((Math.random() - 0.5) * 2, -1.5, 14)),
+    jingle: () => {
+      this.audio.chime([88, 88, 88, 91, 84, 86, 88], 0.13, 'sine', 0.1);
+      this.showAlert('🎅 SANTA! FLY BESIDE HIM');
+    },
+    greet: (at) => {
+      this.award(1000);
+      this.showAlert('🎁 MERRY CHRISTMAS!  +1,000');
+      this.audio.chime([79, 83, 86, 91, 95], 0.1, 'sine', 0.14);
+      this.pickups.release(at, this.lives < this.fullLives ? 'life' : 'double');
+      this.emitAchv('santas-wingman', "Santa's Wingman", 1225);
+    },
+    scold: () => {
+      this.score = Math.max(0, this.score - 500);
+      this.showAlert('🎅 NAUGHTY LIST!  −500');
+      this.audio.chime([60, 56, 51], 0.18, 'sawtooth', 0.08);
+    },
+  });
+  /** Points count twice until then. */
+  private doubleUntil = 0;
+  /** What the aircraft sets out with; repairs do not go beyond it. */
+  private fullLives = 3;
+  private repairT = 0;
+  /** Kills since the last crate; the longer it goes on, the likelier the next one. */
+  private dryKills = 0;
+  private nextTrailAt = 0;
   private particles: Particle[] = [];
   private flashes: Flash[] = [];
 
@@ -415,6 +459,8 @@ export class Game {
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
     this.renderer.setSize(W, H);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.localClippingEnabled = true; // a torn wing on the player's plane
+    world.uSnow.value = this.snowy ? 1 : 0;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.prepend(this.renderer.domElement);
@@ -555,8 +601,8 @@ export class Game {
     this.rain = new THREE.Points(
       geo,
       new THREE.PointsMaterial({
-        color: 0xaebfce,
-        size: 0.4,
+        color: this.snowy ? 0xffffff : 0xaebfce,
+        size: this.snowy ? 0.75 : 0.4,
         transparent: true,
         opacity: 0,
         depthWrite: false,
@@ -612,13 +658,18 @@ export class Game {
       m.color.set(0xffffff).lerp(new THREE.Color(0xf2a679), dusk * 0.75).lerp(new THREE.Color(0x4b525c), w * 0.85).lerp(new THREE.Color(0x1d2735), (1 - d) * 0.92);
     }
     // Rain streaks fade in past the overcast stage.
-    const rainAmount = THREE.MathUtils.clamp((w - 0.6) / 0.4, 0, 1);
+    const rainAmount = Math.max(this.snowy ? 0.6 : 0, THREE.MathUtils.clamp((w - 0.6) / 0.4, 0, 1));
     this.rain.visible = rainAmount > 0.02;
     this.rain.position.x = this.camera.position.x;
     (this.rain.material as THREE.PointsMaterial).opacity = 0.55 * rainAmount;
     if (this.rain.visible) {
       for (let i = 0; i < this.rainPos.length; i += 3) {
-        this.rainPos[i + 1] -= 58 * dt;
+        this.rainPos[i + 1] -= (this.snowy ? 9 : 58) * dt;
+        if (this.snowy) {
+          this.rainPos[i] += Math.sin(this.now * 0.001 + i) * 2.5 * dt;
+          this.rainPos[i + 2] += this.scroll * dt;
+          if (this.rainPos[i + 2] > 60) this.rainPos[i + 2] -= 500;
+        }
         if (this.rainPos[i + 1] < 0) {
           this.rainPos[i] = (Math.random() - 0.5) * 480;
           this.rainPos[i + 1] = 50 + Math.random() * 8;
@@ -627,7 +678,7 @@ export class Game {
       }
       (this.rain.geometry.getAttribute('position') as THREE.BufferAttribute).needsUpdate = true;
     }
-    this.audio.setRain(rainAmount);
+    this.audio.setRain(this.snowy ? 0 : rainAmount);
   }
 
   /** One lightning strike: bolt in the distance, screen flash, delayed thunder. */
@@ -656,6 +707,7 @@ export class Game {
     this.audio.setJet(JET_VOICES[def.id] ?? null);
     this.maxBombs = def.bombs;
     const pos = this.player?.position.clone();
+    this.wear.mend();
     if (this.player) this.dropPlane(this.player);
     const model = makePlane(def.form, def.body, def.wing, def.detail, def.id);
     const { group, prop, prop2 } = model;
@@ -741,7 +793,7 @@ export class Game {
     if (ob && key === ob.key) {
       ob.have++;
       if (ob.have >= ob.need) {
-        this.score += ob.bonus;
+        this.award(ob.bonus);
         this.showAlert(`✔ OBJECTIVE COMPLETE  +${ob.bonus}`);
         this.pickObjective();
       } else {
@@ -784,7 +836,11 @@ export class Game {
     this.bombsLeft = this.maxBombs;
     this.gunHeat = 0;
     this.overheated = false;
-    this.lives = PLANE_MAP[this.planeType].lives ?? 3;
+    this.lives = this.fullLives = PLANE_MAP[this.planeType].lives ?? 3;
+    this.wear.mend();
+    this.pickups.reset();
+    this.santa.reset();
+    this.doubleUntil = this.dryKills = 0;
     this.score = 0;
     this.invulnUntil = 0;
     this.nextEnemyAt = this.now + 2500;
@@ -944,6 +1000,9 @@ export class Game {
       this.updateBullets(dt);
       this.updateBombs(dt);
       this.ordnance.update(dt, this.keys.has('x'), this.mode === 'flying');
+      this.pickups.update(dt, this.mode === 'flying');
+      if (this.snowy) this.santa.update(dt, this.mode === 'flying');
+      this.updateWear();
       this.updateHud();
     }
 
@@ -1011,8 +1070,8 @@ export class Game {
         !this.activeRunway || this.activeRunway.group.position.z > this.player.position.z + 18;
       // Away from a runway it stays put until fully loaded, or until told to climb.
       const leave = this.pad
-        ? this.keys.has('ArrowUp') || (this.fuel >= 100 && this.bombsLeft >= this.maxBombs)
-        : this.fuel >= 100 || runwayEnding;
+        ? this.keys.has('ArrowUp') || (this.fuel >= 100 && this.bombsLeft >= this.maxBombs && !this.repairing)
+        : (this.fuel >= 100 && !this.repairing) || runwayEnding;
       if (leave) {
         this.mode = 'takeoff';
         this.hud.refuel.textContent = 'TAKING OFF';
@@ -1113,8 +1172,9 @@ export class Game {
           false,
           hot ? 0xffffff : undefined,
         );
-        if (!hot) continue;
         const b = this.bullets[this.bullets.length - 1];
+        b.own = true;
+        if (!hot) continue;
         b.hot = 3;
         b.mesh.scale.set(2.2, 2.2, 2);
       }
@@ -1360,11 +1420,18 @@ export class Game {
       if (this.pad && this.alt > 1) return; // not down yet
       this.fuel = Math.min(100, this.fuel + 45 * dt);
       this.ordnance.rearm();
+      this.repairT += dt;
+      if (this.repairT >= REPAIR_TIME && this.repairT - dt < REPAIR_TIME && this.lives < this.fullLives) {
+        this.lives++;
+        this.wear.mend();
+        this.showAlert(this.lives < this.fullLives ? '🔧 PATCHED UP: ONE HIT REPAIRED' : '🔧 GOOD AS NEW');
+        this.audio.chime([67, 71, 74], 0.08);
+      }
       this.bombsLeft = Math.min(this.maxBombs, this.bombsLeft + (this.def.giant ? 2.5 : 12) * dt); // ground crew rearming
       return;
     }
     if (this.mode === 'flying') this.hud.refuel.classList.add('hidden');
-    this.fuel -= 1.3 * dt;
+    this.fuel -= (this.burning ? 1.7 : 1.3) * dt; // a holed tank leaks
 
     if (this.fuel <= 0) {
       this.fuel = 0;
@@ -2277,6 +2344,8 @@ export class Game {
           this.playerHit(false);
           dead = true;
         }
+      } else if (!dead && b.own && this.santa.struck(pos)) {
+        dead = true;
       } else if (!dead) {
         for (let j = this.enemies.length - 1; j >= 0; j--) {
           const e = this.enemies[j];
@@ -2309,10 +2378,11 @@ export class Game {
       this.explode(pos.clone().add(new THREE.Vector3(0, 1, -6)), 18);
       this.explode(pos.clone().add(new THREE.Vector3(0, -1, 6)), 18);
     }
-    this.score += e.score;
+    this.award(e.score);
     if (e.ace) this.emitAchv('ace-hunter', 'Ace Hunter', 750);
     const key = e.kind === 'blimp' ? 'zeppelin' : e.kind === 'balloon' ? 'balloon' : 'plane';
     this.registerKill(key, e.ace ? 'ace' : e.kind === 'bomber' ? 'bomber' : key);
+    this.maybeDrop(e);
     this.removeEnemy(this.enemies.indexOf(e));
   }
 
@@ -2454,7 +2524,7 @@ export class Game {
     const pos = o.group.position;
     const big = o.kind === 'depot' || o.kind === 'castle';
     this.explode(pos.clone().setY(2), big ? 44 : 22, big ? 13 : 6, big);
-    this.score += o.scoreOverride ?? GROUND_STATS[o.kind].score;
+    this.award(o.scoreOverride ?? GROUND_STATS[o.kind].score);
     // A dead locomotive stops the whole train.
     if (o.kind === 'train' && o.loco) {
       for (const t of this.groundObjs) {
@@ -2710,9 +2780,10 @@ export class Game {
     this.lastHitAt = this.now;
     this.invulnUntil = this.now + 1600;
     this.explode(this.player.position, crash ? 30 : 12);
+    this.shedPieces();
     if (--this.lives <= 0) {
       this.gameOver(crash ? 'CRASHED' : 'SHOT DOWN');
-    }
+    } else if (this.burning) this.showAlert('🔥 ON FIRE! LAND TO REPAIR');
   }
 
   private gameOver(reason: string): void {
@@ -2727,10 +2798,105 @@ export class Game {
     this.onGameOver(reason, this.score, { ...this.killTally });
   }
 
+  /** The last hit it can take has set it alight. */
+  private get burning(): boolean {
+    return this.lives === 1 && this.fullLives > 1;
+  }
+
+  private get repairing(): boolean {
+    return this.lives < this.fullLives && this.repairT < REPAIR_TIME;
+  }
+
+  /** Smoke from the first hit, a torn wingtip from the second, and fire when the next one would be the last. */
+  private updateWear(): void {
+    if (this.mode !== 'landing') this.repairT = 0;
+    const lost = this.fullLives - this.lives;
+    if (lost <= 0) return;
+    if (!this.wear.torn && (lost > 1 || this.burning)) this.wear.tear(this.player, Math.random() < 0.5 ? -1 : 1);
+    this.wear.follow();
+    if (this.now < this.nextTrailAt) return;
+    this.nextTrailAt = this.now + (this.burning ? 45 : 75);
+    const p = this.player.position, jitter = () => (Math.random() - 0.5) * 0.9;
+    const at = new THREE.Vector3(p.x + 0.8 + jitter(), p.y + 1.5 + jitter() * 0.5, p.z + 0.5);
+    const shade = (lost > 1 || this.burning ? 0.09 : 0.42) * (0.3 + 0.7 * this.dayness);
+    this.addPuff(at, new THREE.Color().setScalar(shade).getHex(), lost > 1 || this.burning ? 2.3 : 1.5, 1.5, new THREE.Vector3(0, 2.2, -8));
+    if (this.burning) for (let i = 0; i < 2; i++) this.addPuff(at.clone().add(new THREE.Vector3(jitter(), jitter() - 0.2, jitter())), i ? 0xffb43a : 0xff6a1f, 1.35, 0.3, new THREE.Vector3(0, 2, -36)); // clings to the engine
+  }
+
+  /** One soft puff in any colour. */
+  private addPuff(at: THREE.Vector3, color: number, size: number, life: number, vel: THREE.Vector3): void {
+    const mesh = makeSmoke(1);
+    mesh.material.color.setHex(color);
+    mesh.userData.size = size;
+    mesh.scale.setScalar(0.01);
+    mesh.position.copy(at);
+    this.particles.push({ mesh, vel, grav: 0, life, maxLife: life });
+    this.scene.add(mesh);
+  }
+
+  /** Bits of skin in the aircraft's own colours, flung off by a hit. */
+  private shedPieces(): void {
+    const half = halfSpan(this.player) * 0.6, def = this.def;
+    for (let i = 0; i < 8; i++) {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.7 + Math.random() * 1.1, 0.07, 0.5 + Math.random() * 0.8), new THREE.MeshLambertMaterial({ color: i % 2 ? def.wing : def.body }));
+      mesh.position.copy(this.player.position).add(new THREE.Vector3((Math.random() - 0.5) * 2 * half, 1, 0));
+      const vel = new THREE.Vector3((Math.random() - 0.5) * 18, 3 + Math.random() * 8, 14 + Math.random() * 16);
+      this.particles.push({ mesh, vel, grav: 14, life: 1.5, maxLife: 1.5 });
+      this.scene.add(mesh);
+    }
+  }
+
+  /** Points, doubled while a ×2 crate lasts. */
+  private award(points: number): void {
+    this.score += points * (this.now < this.doubleUntil ? 2 : 1);
+  }
+
+  /** Big kills always leave a crate behind, others now and then. */
+  private maybeDrop(e: AirEnemy): void {
+    const odds = e.ace || e.kind === 'bomber' ? 1 : e.kind === 'blimp' ? 0.6 : 0.05 + this.dryKills * 0.03;
+    this.dryKills++;
+    if (Math.random() >= odds) return;
+    this.dryKills = 0;
+    this.pickups.release(e.group.position, this.pickPrize());
+  }
+
+  private pickPrize(): Prize {
+    const special = SPECIALS[this.planeType];
+    const bag: Prize[] = ['double', 'double', 'supplies'];
+    if (this.lives < this.fullLives || (this.lives === this.fullLives && Math.random() < 0.3)) bag.push('life');
+    if (special && special.kind !== 'gunners' && this.ordnance.ready < special.charges - 0.5) bag.push('special', 'special');
+    if (this.fuel < 40) bag.push('supplies', 'supplies');
+    return bag[Math.floor(Math.random() * bag.length)];
+  }
+
+  private takePrize(prize: Prize, at: THREE.Vector3): void {
+    this.audio.chime([72, 76, 79, 84], 0.07);
+    for (let i = 0; i < 10; i++) this.addPuff(at, 0xffe2a0, 0.9, 0.6, new THREE.Vector3((Math.random() - 0.5) * 22, (Math.random() - 0.3) * 16, -20 + Math.random() * 20));
+    if (prize === 'life') {
+      // One more than it set out with is the most it can carry.
+      if (this.lives <= this.fullLives) this.lives++;
+      else this.award(500);
+      if (this.lives >= this.fullLives) this.wear.mend();
+      this.showAlert('📦 EXTRA LIFE!');
+    } else if (prize === 'double') {
+      this.doubleUntil = Math.max(this.now, this.doubleUntil) + 20000;
+      this.showAlert('📦 DOUBLE POINTS FOR 20 SECONDS!');
+    } else if (prize === 'special') {
+      this.ordnance.rearm();
+      this.showAlert('📦 SPECIAL WEAPON RELOADED!');
+    } else {
+      this.fuel = 100;
+      this.bombsLeft = this.maxBombs;
+      this.showAlert('📦 FULL FUEL AND BOMBS!');
+    }
+  }
+
   // ------------------------------------------------------------- hud
 
   private updateHud(): void {
-    this.hud.score.textContent = `SCORE ${this.score}`;
+    const twice = Math.ceil((this.doubleUntil - this.now) / 1000);
+    this.hud.score.textContent = `SCORE ${this.score}${twice > 0 ? ` ×2 ${twice}s` : ''}`;
+    this.hud.score.style.color = twice > 0 ? 'var(--accent)' : '';
     this.hud.lives.textContent = '✈ '.repeat(Math.max(0, this.lives)).trim();
     const bombCount = Math.floor(this.bombsLeft);
     this.hud.bombs.textContent = `💣 ${bombCount}`;

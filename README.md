@@ -56,6 +56,17 @@ shots that recharge in flight and refill whenever you land; the 🚀 counter sho
 
 `src/specials.ts` lists what each aircraft carries; `src/ordnance.ts` fires, steers and bursts it.
 
+**Power-ups:** bombers and aces always leave a crate drifting down on a parachute, other
+kills now and then. Fly through it for an extra life, a reloaded special weapon, full fuel and
+bombs, or double points for 20 seconds.
+
+**Battle damage:** the first hit leaves you trailing smoke, the next takes off a wingtip, and
+when one more would finish you the engine burns and fuel leaks faster. Every landing repairs one hit.
+
+**Christmas:** from 10 December to 6 January snow lies on the fields and Santa flies past now
+and then. Keep him company for a present; shoot him and you are on the naughty list. Add
+`?snow=1` to the address to see it at any time of year, or `?snow=0` to turn it off.
+
 **High scores:** arcade-style 3-letter initials feed a **shared global leaderboard**
 (Supabase, read/insert-only via row-level security), with a local top-10 fallback
 when offline. The HUD shows your all-time personal best.

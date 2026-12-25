@@ -10,6 +10,8 @@ export const world = {
   uSky: { value: new THREE.Color(0xa9c9e2) },
   uSunDir: { value: new THREE.Vector3(0.43, 0.8, 0.43) },
   uSunCol: { value: new THREE.Color(0xfff2dd) },
+  /** How much snow lies on the ground: 0 to 1. */
+  uSnow: { value: 0 },
 };
 /** Every noise tile size used below divides this, so wrapping the scroll is invisible. */
 export const SCROLL_WRAP = 7200;
@@ -32,7 +34,7 @@ function patched(key: string, params: THREE.MeshLambertMaterialParameters, p: Pa
         vec4 gw = modelMatrix * vec4(transformed, 1.0);
         vWorld = gw.xyz; vG = vec3(gw.x, gw.y, gw.z - uScroll);`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\n${pars}uniform sampler2D uNoise;uniform vec3 uSky,uSunDir,uSunCol;${p.fragPars ?? ''}`)
+      .replace('#include <common>', `#include <common>\n${pars}uniform sampler2D uNoise;uniform float uSnow;uniform vec3 uSky,uSunDir,uSunCol;${p.fragPars ?? ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${p.color ?? ''}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${p.normal ?? ''}`)
       .replace('#include <opaque_fragment>', `${p.light ?? ''}\n#include <opaque_fragment>`);
@@ -78,6 +80,7 @@ export const groundMat = (): THREE.MeshLambertMaterial => once('ground', () => p
       float dot_ = step(0.76, r) * step(length(fract(vG.xz * 2.4) - 0.5), 0.4);
       diffuseColor.rgb = mix(diffuseColor.rgb, petal, swathe * mix(0.24, dot_, near));
     }
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.74, 0.8, 0.88) * (0.9 + nC.g * 0.2), uSnow * 0.92 * smoothstep(0.42, 0.6, nB.r * 0.5 + nA.b * 0.35 + nC.b * 0.15));
     ${CLOUD_SHADE}`,
 }));
 
@@ -145,7 +148,8 @@ export const floraMat = (): THREE.MeshLambertMaterial => once('flora', () => pat
     #endif`,
   // Leaf cards carry the crown's normals, so both faces must shade alike.
   normal: 'normal = normalize(vNormal);',
-  color: 'diffuseColor.rgb *= 1.12;',
+  color: `diffuseColor.rgb *= 1.12;
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.8, 0.86, 0.92), uSnow * 0.75 * smoothstep(0.15, 0.75, dot(normalize(vNormal), (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)));`,
 }));
 
 // ---------------------------------------------------------------- man-made surfaces

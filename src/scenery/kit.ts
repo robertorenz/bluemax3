@@ -155,6 +155,10 @@ export function pooled(key: string, n: number, make: () => THREE.Group): THREE.G
 export function disposeGroup(group: THREE.Object3D): void {
   group.traverse((o) => {
     if (o instanceof THREE.Sprite) o.material.dispose();
+    if (o instanceof THREE.LineSegments) {
+      o.geometry.dispose();
+      (o.material as THREE.Material).dispose();
+    }
     if (!(o instanceof THREE.Mesh)) return;
     if (!o.geometry.userData.shared) o.geometry.dispose();
     if (o instanceof THREE.InstancedMesh) o.dispose();
