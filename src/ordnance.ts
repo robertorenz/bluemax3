@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Special } from './specials';
 
 /** What the special weapons need to know about something they can hit. */
-export interface Foe { group: THREE.Group; hitR: number; speed: number; kind: string }
+export interface Foe { group: THREE.Group; hitR: number; speed: number; kind: string; /** Nothing gets through for now, so nothing aims at it. */ armoured?: boolean }
 export interface Mark { group: THREE.Group; dead?: boolean }
 
 /** The parts of the game the special weapons act on. */
@@ -246,7 +246,7 @@ export class Ordnance<E extends Foe, G extends Mark> {
   private inSight(): E[] {
     const p = this.world.plane();
     const far = (e: E) => e.group.position.distanceTo(p);
-    return this.world.enemies().filter((e) => e.group.position.z < p.z - 8 && far(e) < 330).sort((a, b) => far(a) - far(b));
+    return this.world.enemies().filter((e) => !e.armoured && e.group.position.z < p.z - 8 && far(e) < 330).sort((a, b) => far(a) - far(b));
   }
 
   /** Ground targets within `wide` metres either side, between two distances ahead, nearest first. */
@@ -264,7 +264,7 @@ export class Ordnance<E extends Foe, G extends Mark> {
     let best: E | null = null, least = range;
     for (const e of w.enemies()) {
       const d = e.group.position.distanceTo(p);
-      if (d < least && (all || (e.group.position.z - p.z) / d > -0.93)) [best, least] = [e, d];
+      if (!e.armoured && d < least && (all || (e.group.position.z - p.z) / d > -0.93)) [best, least] = [e, d];
     }
     if (!best) return;
     this.nextBurstAt = now + every * (0.8 + Math.random() * 0.4);
@@ -305,7 +305,7 @@ export class Ordnance<E extends Foe, G extends Mark> {
       let best: E | null = null, least = 230;
       for (const e of w.enemies()) {
         const q = e.group.position, d = q.distanceTo(pos);
-        if (d < least && q.z < pos.z - 12 && Math.abs(q.x - pos.x) < (pos.z - q.z) * 0.6) [best, least] = [e, d];
+        if (!e.armoured && d < least && q.z < pos.z - 12 && Math.abs(q.x - pos.x) < (pos.z - q.z) * 0.6) [best, least] = [e, d];
       }
       if (!best) continue;
       m.fireAt = now + 230 + Math.random() * 90;

@@ -60,6 +60,17 @@ shots that recharge in flight and refill whenever you land; the 🚀 counter sho
 kills now and then. Fly through it for an extra life, a reloaded special weapon, full fuel and
 bombs, or double points for 20 seconds.
 
+**Bosses:** two minutes in, and every few minutes after, something huge turns up: an armed
+airship for the early aircraft, a flying fortress for later ones, or a battleship at sea. Each has
+six or seven guns. Knock those out one by one and only then does its armour give way. It leaves after
+about two minutes. Sinking one scores 3,000 and drops three crates. The battleship drops back
+beneath you now and then: that is the moment for bombs, and her guns cannot follow you there.
+
+**Open sea and carriers:** the landscape now and then gives way to open water, with warships that
+fire back. There are no runways out there, so land on a carrier: come in over the stern just above
+the deck, lined up left of the island. The wires stop you, the crew refuels, rearms and repairs, and
+the catapult sends you off. Every deck landing scores 500.
+
 **Battle damage:** the first hit leaves you trailing smoke, the next takes off a wingtip, and
 when one more would finish you the engine burns and fuel leaks faster. Every landing repairs one hit.
 

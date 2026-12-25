@@ -430,7 +430,7 @@ const KILL_LABELS: Record<string, string> = {
   aagun: 'AA guns', car: 'Trucks', ship: 'Barges', bridge: 'Bridges',
   depot: 'Fuel depots', windmill: 'Windmills', castle: 'Castles', train: 'Train cars',
   hangar: 'Hangars', tower: 'Control towers', parked: 'Parked planes',
-  lighthouse: 'Lighthouses', warship: 'Warships',
+  lighthouse: 'Lighthouses', warship: 'Warships', boss: 'Bosses',
 };
 
 game.onGameOver = (reason, score, tally) => {

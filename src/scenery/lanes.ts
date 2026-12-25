@@ -187,6 +187,7 @@ function sheet(nu: number, nv: number, snow: boolean, at: (u: number, v: number)
 const HILL: Record<Biome, [number, number, number]> = {
   farmland: [0x6f9747, 0x8b826e, 0x86a052], forest: [0x4c6c34, 0x7f7866, 0x5d7a3d], meadow: [0x76a049, 0x8b826e, 0x92b057],
   steppe: [0xb59a62, 0xa8653f, 0xc08a58], alpine: [0xe2e9ee, 0x7c838a, 0xf5f8fa], coast: [0x759a4a, 0x8f8772, 0x8ba654],
+  ocean: [0x759a4a, 0x8f8772, 0x8ba654],
 };
 
 /**

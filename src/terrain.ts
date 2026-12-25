@@ -13,7 +13,7 @@ const ROWS = 8;
 const PERIOD = 8; // noise cells per chunk depth
 
 /** Landscape regions the world drifts between as you fly. */
-export type Biome = 'farmland' | 'forest' | 'meadow' | 'steppe' | 'alpine' | 'coast';
+export type Biome = 'farmland' | 'forest' | 'meadow' | 'steppe' | 'alpine' | 'coast' | 'ocean';
 
 const R = Math.random;
 const smooth = (a: number, b: number, v: number): number => {
@@ -31,6 +31,7 @@ const LAND: Record<Biome, { ground: number[]; relief: number }> = {
   steppe: { ground: [0xa98f5c, 0xbca268, 0xc9ad76], relief: 58 },
   alpine: { ground: [0xd3dde4, 0xe6ecf0, 0xf3f6f8], relief: 150 },
   coast: { ground: [0x668f43, 0x7c9d4e, 0x93a75b], relief: 30 },
+  ocean: { ground: [0x668f43, 0x7c9d4e, 0x93a75b], relief: 0 },
 };
 /** Crops: colour, row spacing in metres (0 = none), row strength. */
 const CROPS: [number, number, number][] = [
@@ -70,10 +71,10 @@ export function makeChunk(biome: Biome = 'farmland', prev: Biome = biome): THREE
   const near = (z: number): number => (CHUNK_D / 2 - z) / CHUNK_D; // 0 at the near edge, 1 at the far one
   const window_ = (z: number): number => Math.cos((z / CHUNK_D) * Math.PI) ** 2; // 0 at both edges
 
-  const edge = (b: Biome): number => (b === 'coast' ? -62 : -920);
+  const edge = (b: Biome): number => (b === 'coast' ? -62 : b === 'ocean' ? 900 : -920);
   const shore = (z: number): number =>
     mix(edge(prev), edge(biome), smooth(0, 1, near(z))) + Math.sin((z / CHUNK_D) * Math.PI * 2) * 13 + Math.sin((z / CHUNK_D) * Math.PI * 6) * 5;
-  const wet = biome === 'coast' || prev === 'coast';
+  const wet = [biome, prev].some((b) => b === 'coast' || b === 'ocean');
   group.userData.shore = shore;
   group.userData.biome = biome;
 
@@ -84,7 +85,7 @@ export function makeChunk(biome: Biome = 'farmland', prev: Biome = biome): THREE
     if (wet) {
       const inland = x - shore(z);
       if (inland < 0) return Math.max(-4, inland * 0.12);
-      if (x < 0) h *= smooth(0, 160, inland);
+      if (x < 0 || biome === 'ocean' || prev === 'ocean') h *= smooth(0, 160, inland);
     }
     return h;
   };
@@ -207,12 +208,12 @@ export function makeChunk(biome: Biome = 'farmland', prev: Biome = biome): THREE
 /** Sea from the shoreline out to the west edge. */
 function sea(shore: (z: number) => number): THREE.Mesh {
   const pos: number[] = [], nor: number[] = [], shoreness: number[] = [], idx: number[] = [];
-  const out = [0, 5, 14, 40, 1100], near = [1, 0.8, 0.5, 0, 0];
+  const out = [0, 5, 14, 40, 0], near = [1, 0.8, 0.5, 0, 0];
   const n = 24, w = out.length;
   for (let j = 0; j <= n; j++) {
     const z = CHUNK_D * (j / n - 0.5);
     out.forEach((d, i) => {
-      pos.push(shore(z) - d, 0.2, z);
+      pos.push(i === w - 1 ? -1160 : shore(z) - d, 0.2, z);
       nor.push(0, 1, 0);
       shoreness.push(near[i]);
       if (i < w - 1 && j < n) {
@@ -238,6 +239,7 @@ const TREES: Record<Biome, { kinds: Plant[]; count: number; clump: number }> = {
   steppe: { kinds: ['saguaro', 'scrub', 'scrub', 'barrel', 'scrub', 'rock', 'saguaro'], count: 460, clump: 0.3 },
   alpine: { kinds: ['snowPineA', 'snowPineB', 'snowPineA', 'snowPineB', 'rock'], count: 620, clump: 0.52 },
   coast: { kinds: ['oakA', 'oakC', 'poplar', 'bush', 'bush', 'pineB'], count: 340, clump: 0.6 },
+  ocean: { kinds: ['bush'], count: 0, clump: 1 },
 };
 
 /** Woods, scrub and livestock. Trees gather into woods, thinner with wide glades where the player flies and the targets are. */
@@ -267,7 +269,7 @@ function sow(
     for (let i = 0; i < 5; i++) plants.put('sequoia', xMid + (R() - 0.5) * 26, zMid + (R() - 0.5) * 26, height(xMid, zMid), 0.8 + R() * 0.3);
   }
 
-  const herds = { meadow: 4, farmland: 3, coast: 1, steppe: 2, forest: 0, alpine: 0 }[biomeAt(0, 0)];
+  const herds = { meadow: 4, farmland: 3, coast: 1, steppe: 2, forest: 0, alpine: 0, ocean: 0 }[biomeAt(0, 0)];
   for (let h = 0; h < herds; h++) {
     const animal: Plant = R() < 0.45 ? 'sheep' : 'cow';
     const hx = (R() < 0.5 ? -1 : 1) * R() * LATERAL_RANGE, hz = (R() - 0.5) * (CHUNK_D - 40);
