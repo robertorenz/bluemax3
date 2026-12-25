@@ -66,7 +66,7 @@ function meet(from: THREE.Vector3, at: THREE.Vector3, drift: number, speed: numb
 }
 
 /** Rocket or missile, nose along +z, its motor burning. */
-function makeRocket(len: number, r: number, body: number, fins: number): THREE.Group {
+export function makeRocket(len: number, r: number, body: number, fins: number): THREE.Group {
   const g = new THREE.Group();
   const add = (geo: THREE.BufferGeometry, mat: THREE.Material, z: number, turn = Math.PI / 2) => {
     const m = new THREE.Mesh(geo, mat);

@@ -7,16 +7,15 @@ export class Wear {
   private side = 1;
   private half = 0;
   private group: THREE.Group | null = null;
-  private saved: { mesh: THREE.Mesh; was: THREE.Material | THREE.Material[] }[] = [];
+  private parts: { mesh: THREE.Mesh; whole: THREE.Material | THREE.Material[]; cut: THREE.Material | THREE.Material[] }[] = [];
 
   get torn(): boolean {
     return this.group !== null;
   }
 
-  tear(group: THREE.Group, side: -1 | 1): void {
-    if (this.group) return;
-    this.group = group;
-    this.side = side;
+  /** Get the cut materials ready for an aircraft, so that losing a wingtip costs no time in the air. */
+  private prepare(group: THREE.Group): void {
+    this.release();
     this.half = halfSpan(group);
     const copies = new Map<THREE.Material, THREE.Material>();
     const copy = (m: THREE.Material): THREE.Material => {
@@ -33,9 +32,38 @@ export class Wear {
     };
     group.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
-      this.saved.push({ mesh: o, was: o.material });
-      o.material = Array.isArray(o.material) ? o.material.map(copy) : copy(o.material);
+      this.parts.push({ mesh: o, whole: o.material, cut: Array.isArray(o.material) ? o.material.map(copy) : copy(o.material) });
     });
+  }
+
+  /** The aircraft with its cut materials on, to be drawn once in advance. */
+  sample(group: THREE.Group): THREE.Group {
+    if (!this.fits(group)) this.prepare(group);
+    const cut = new Map(this.parts.map((p) => [p.mesh.material, p.cut])), g = group.clone();
+    g.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      o.material = cut.get(o.material) ?? o.material;
+      // The aircraft itself goes on using this geometry.
+      o.geometry = o.geometry.clone();
+    });
+    return g;
+  }
+
+  /** A downloaded model can replace the first one after the materials were made. */
+  private fits(group: THREE.Group): boolean {
+    let n = 0, same = true;
+    group.traverse((o) => {
+      if (o instanceof THREE.Mesh && this.parts[n++]?.mesh !== o) same = false;
+    });
+    return same && n === this.parts.length;
+  }
+
+  tear(group: THREE.Group, side: -1 | 1): void {
+    if (this.group) return;
+    if (!this.fits(group)) this.prepare(group);
+    this.group = group;
+    this.side = side;
+    for (const p of this.parts) p.mesh.material = p.cut;
     this.follow();
   }
 
@@ -51,12 +79,15 @@ export class Wear {
   }
 
   mend(): void {
-    for (const { mesh, was } of this.saved) {
-      for (const m of [mesh.material].flat()) m.dispose();
-      mesh.material = was;
-    }
-    this.saved = [];
+    if (this.group) for (const p of this.parts) p.mesh.material = p.whole;
     this.group = null;
+  }
+
+  /** Done with this aircraft. */
+  release(): void {
+    this.mend();
+    for (const p of this.parts) for (const m of [p.cut].flat()) m.dispose();
+    this.parts = [];
   }
 }
 

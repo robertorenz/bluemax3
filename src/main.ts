@@ -423,7 +423,7 @@ game.onAchievement = (id, label, bonus) => {
   localStorage.setItem('bluemax-achv', JSON.stringify([...earnedAchv]));
   careerXp += bonus;
   localStorage.setItem('bluemax-xp', String(careerXp));
-  rebuildPlaneCards();
+  // The hangar is out of sight; bankXp brings it up to date when the flight ends.
   toast(`🏆 ${label}  +${bonus.toLocaleString()} XP`);
 };
 

@@ -57,7 +57,7 @@ export function makeParachute(r: number, a: number, b: number): THREE.Group {
   return g;
 }
 
-function makeCrate(prize: Prize): THREE.Group {
+export function makeCrate(prize: Prize): THREE.Group {
   const g = new THREE.Group();
   const box = new THREE.Mesh(new THREE.BoxGeometry(3.4, 3.4, 3.4), face(prize));
   box.castShadow = true;

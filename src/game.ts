@@ -22,6 +22,7 @@ import {
 } from './models';
 import { PLANE_MAP, DEFAULT_PLANE, JET_VOICES, bomberOf, foeOf, type Foe, type PlaneDef, type PlaneType } from './planes';
 import { SPECIALS } from './specials';
+import { Warmup } from './warm';
 import { halfSpan, Wear } from './wear';
 
 export type { PlaneType };
@@ -581,6 +582,7 @@ export class Game {
   private lastHitAt = 0;
   private achFired = new Set<string>();
   onAchievement: (id: string, label: string, bonus: number) => void = () => {};
+  private warmup: Warmup;
 
   constructor(container: HTMLElement, private hud: Hud) {
     const W = container.clientWidth || window.innerWidth;
@@ -607,6 +609,7 @@ export class Game {
     this.buildSky();
     this.buildLights();
     this.buildWorld();
+    this.warmup = new Warmup(this.renderer, this.scene, this.camera);
     this.buildPlayer();
     this.bindInput();
   }
@@ -836,7 +839,7 @@ export class Game {
     this.audio.setJet(JET_VOICES[def.id] ?? null);
     this.maxBombs = def.bombs;
     const pos = this.player?.position.clone();
-    this.wear.mend();
+    this.wear.release();
     if (this.player) this.dropPlane(this.player);
     const model = makePlane(def.form, def.body, def.wing, def.detail, def.id);
     const { group, prop, prop2 } = model;
@@ -849,6 +852,7 @@ export class Game {
     for (const w of model.wingHalves ?? []) w.userData.baseRz = w.rotation.z;
     this.ctrl = { ail: 0, elev: 0, rud: 0, yaw: 0, flex: 0 };
     this.scene.add(group);
+    this.warmup.expect(this.airTraffic());
   }
 
   private bindInput(): void {
@@ -1167,7 +1171,7 @@ export class Game {
     this.held = this.yaw = this.siren = 0;
     this.audio.init();
     this.audio.startMusic();
-    this.warmModels();
+    this.warmup.finish();
     this.state = 'playing';
     if (this.run) {
       this.openGoal();
@@ -1175,30 +1179,26 @@ export class Game {
     }
   }
 
-  /** Build each enemy airframe once up front so its skins are cached before the first spawn. */
-  private warmModels(): void {
-    const foe = this.foe;
+  /** The aircraft that a flight in this one may bring on, and this one with a wingtip gone. */
+  private airTraffic(): (() => THREE.Object3D)[] {
+    const foe = this.foe, heavy = bomberOf(foe), list: (() => THREE.Object3D)[] = [];
     if (foe) {
-      makeFoe(foe);
-      makeFoe(foe, true);
+      list.push(() => makeFoe(foe).group, () => makeFoe(foe, true).group);
+      if (FOES[foe].speed > 55) list.push(() => makeFoe('b52').group); // their flying giant
+    } else {
+      for (const k of ['mono', 'bi', 'tri'] as const) {
+        const info = ENEMY_INFO[k];
+        list.push(() => makePlane(ENEMY_FORMS[info.shape as PlaneShape], info.body, info.wing, 0xeed8d4, `enemy-${k}`).group);
+      }
+      list.push(
+        () => makePlane(ENEMY_FORMS.bi, 0x8c4a45, 0xc47a6e, 0xeed8d4, 'enemy-bi').group,
+        () => makePlane(ENEMY_FORMS.tri, 0x8c1f1f, 0x1f1f22, 0xeed8d4, 'enemy-ace').group,
+      );
     }
-    const tmp: THREE.Group[] = [];
-    if (!foe) for (const k of ['mono', 'bi', 'tri'] as const) {
-      const info = ENEMY_INFO[k];
-      tmp.push(makePlane(ENEMY_FORMS[info.shape as PlaneShape], info.body, info.wing, 0xeed8d4).group);
-    }
-    if (!foe) tmp.push(
-      makePlane(ENEMY_FORMS.bi, 0x8c4a45, 0xc47a6e, 0xeed8d4).group,
-      makePlane(ENEMY_FORMS.tri, 0x8c1f1f, 0x1f1f22, 0xeed8d4).group,
-    );
-    const heavy = bomberOf(foe);
-    if (heavy) makeFoe(heavy);
-    else tmp.push(makeEnemyBomber().group);
-    for (const g of tmp) {
-      g.traverse((o) => {
-        if (o instanceof THREE.Mesh) o.geometry.dispose();
-      });
-    }
+    list.push(() => (heavy ? makeFoe(heavy) : makeEnemyBomber()).group);
+    const player = this.player;
+    list.push(() => this.wear.sample(player));
+    return list;
   }
 
   /** The enemy's fighter of the player's own time, if it has one. */
@@ -1232,6 +1232,7 @@ export class Game {
 
   update(dt: number, now: number): void {
     this.now = now;
+    if (this.state === 'menu') this.warmup.step();
     this.keepPace(dt);
     this.animateAirframe(dt);
 

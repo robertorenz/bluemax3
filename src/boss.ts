@@ -44,7 +44,7 @@ const ABEAM = 88;      // how far off to port it keeps from a gunship
 const DYING = 2.8;
 
 /** A gun turret, barrels along +z. */
-function makeTurret(size: number, barrels: number): THREE.Group {
+export function makeTurret(size: number, barrels: number): THREE.Group {
   const k = new Kit(), DARK = 0x3d464d;
   k.ball('plain', 1.25, 1.05, 1.25, DARK, 0, 0, 0, 14).cyl('plain', 1.5, 1.4, 0.5, 0xa8402f, 0, -0.7, 0, 'y', 16);
   for (let i = 0; i < barrels; i++) k.cyl('plain', 0.17, 0.13, 2.6, 0x23292e, (i - (barrels - 1) / 2) * 0.62, 0.15, 2, 'z', 8);
@@ -57,7 +57,7 @@ function makeTurret(size: number, barrels: number): THREE.Group {
 }
 
 /** A rigid airship 92 m long, nose towards -z. */
-function makeAirship(): THREE.Group {
+export function makeAirship(): THREE.Group {
   const k = new Kit(), SKIN = 0xa9afb3, RIB = 0x868d93, DARK = 0x4a5258, RED = 0xa8402f;
   const outline: [number, number][] = [[0, -46], [2.6, -44.5], [5.4, -40], [8, -32], [9.6, -20], [10, -6], [9.9, 8], [9, 22], [6.8, 34], [3.6, 43], [0.8, 47]];
   // The profile is turned about the long axis; flat-shaded panels show its frames.
