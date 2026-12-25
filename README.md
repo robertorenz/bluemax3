@@ -128,7 +128,7 @@ automatically. Touch down early on the runway for a longer rollout and a fuller 
 | ↑ ↓ | Climb / dive (altitude) |
 | SPACE | Machine guns (they overheat — watch the GUNS bar); hold to circle a target in the AC-130 |
 | B | Drop bombs (hold to walk a stick of bombs across a target) |
-| X | Special weapon, on aircraft that have one (✨ button on touch screens) |
+| X | Special weapon, on aircraft that have one; drops supplies from civil aircraft (✨ button on touch screens) |
 | Z | Zoom in on your plane for 3 seconds (you keep flying) |
 | M | Mute sound effects |
 | N | Mute music |
