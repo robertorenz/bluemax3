@@ -71,6 +71,12 @@ fire back. There are no runways out there, so land on a carrier: come in over th
 the deck, lined up left of the island. The wires stop you, the crew refuels, rearms and repairs, and
 the catapult sends you off. Every deck landing scores 500.
 
+**History of every aircraft:** press ⓘ on any hangar card, locked ones included, for the real story:
+who built it, when it flew, how many were made, speed, size, crew and engine, what it was known
+for, and a few surprises. The arrows leaf through all 54. The campaign and daily challenge have
+the same page for the aircraft they lend you. The texts are in `src/history.ts`, checked against
+the Wikipedia articles they link to.
+
 **Campaign:** fifteen missions in five chapters, from the Eindecker in 1915 to the F-22. Each has
 two or three goals shown at the top of the screen, and every chapter ends with a boss. The
 aircraft are lent to you, so nothing needs unlocking first. Winning a mission opens the next.

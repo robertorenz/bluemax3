@@ -10,6 +10,7 @@ import {
 import { ERAS, PLANES, PLANE_MAP, DEFAULT_PLANE, planesOf, type PlaneDef, type PlaneType } from './planes';
 import { PLANE_STYLES, getPlaneStyle, setPlaneStyle, type PlaneStyle } from './aircraft';
 import { SPECIALS } from './specials';
+import { HISTORY } from './history';
 import { Turntable, thumbUrl } from './turntable';
 import {
   loadScores, addScore, qualifies, best, fetchGlobalScores, fetchRank, remoteEnabled,
@@ -207,7 +208,7 @@ function rebuildPlaneCards(): void {
     tab.title = era.label;
     tab.addEventListener('click', () => showInGrid(head));
     jump.appendChild(tab);
-    planes.forEach((def) => grid.appendChild(planeCard(def, grid)));
+    planes.forEach((def) => grid.appendChild(planeCard(def)));
   }
   if (kept) grid.scrollTop = kept; // a change of model style leaves the list where it was
   else showSelected();
@@ -239,10 +240,18 @@ function markEra(): void {
 }
 $('planeGrid').addEventListener('scroll', markEra, { passive: true });
 
-function planeCard(def: PlaneDef, grid: HTMLElement): HTMLElement {
+function pickPlane(id: PlaneType): void {
+  selectedPlane = id;
+  localStorage.setItem('bluemax-plane', id);
+  $('planeGrid').querySelectorAll<HTMLElement>('.plane-card').forEach((c) => c.classList.toggle('selected', c.dataset.plane === id));
+  game.choosePlane(id); // live preview behind the menu
+}
+
+function planeCard(def: PlaneDef): HTMLElement {
   const card = document.createElement('div');
   const isUnlocked = unlocked(def.id);
   card.className = 'plane-card';
+  card.dataset.plane = def.id;
   card.classList.toggle('locked', !isUnlocked);
   card.classList.toggle('selected', def.id === selectedPlane);
 
@@ -273,13 +282,19 @@ function planeCard(def: PlaneDef, grid: HTMLElement): HTMLElement {
     lock.textContent = `UNLOCK AT ${def.xp.toLocaleString()} XP`;
     card.appendChild(lock);
   } else {
-    card.addEventListener('click', () => {
-      selectedPlane = def.id;
-      localStorage.setItem('bluemax-plane', selectedPlane);
-      grid.querySelectorAll('.plane-card').forEach((c) => c.classList.toggle('selected', c === card));
-      game.choosePlane(selectedPlane); // live preview behind the menu
-    });
+    card.addEventListener('click', () => pickPlane(def.id));
   }
+  const about = document.createElement('button');
+  about.type = 'button';
+  about.className = 'about-btn';
+  about.textContent = 'i';
+  about.title = 'History and facts';
+  about.setAttribute('aria-label', `History and facts: ${def.label}`);
+  about.addEventListener('click', (e) => {
+    e.stopPropagation(); // reading about an aircraft does not choose it
+    showAbout(def.id);
+  });
+  card.appendChild(about);
   return card;
 }
 
@@ -648,6 +663,60 @@ function backToMenu(): void {
 }
 $('changeBtn').addEventListener('click', backToMenu);
 
+// ---------------------------------------------------------------- history
+
+const aboutEl = $('about');
+/** Leafed through in the order they stand in the hangar. */
+const SHELF: PlaneType[] = ERAS.flatMap((era) => planesOf(era.id).map((p) => p.id));
+let reading: PlaneType = SHELF[0];
+
+function showAbout(id: PlaneType): void {
+  const def = PLANE_MAP[id], h = HISTORY[id];
+  if (!def || !h) return;
+  reading = id;
+  showThumb($('aboutThumb') as HTMLImageElement, id);
+  $('aboutEra').textContent = `${ERAS.find((e) => e.id === def.era)!.label.toUpperCase()} · ${SHELF.indexOf(id) + 1} OF ${SHELF.length}`;
+  $('aboutName').textContent = def.label;
+  $('aboutRole').textContent = `${h.role} by ${h.maker}, ${h.country}`;
+  const speed = `${h.kmh.toLocaleString()} km/h (${Math.round(h.kmh / 1.609344).toLocaleString()} mph)${h.mach ? `, Mach ${h.mach}` : ''}`;
+  const figures: [string, string][] = [
+    ['First flight', h.flew], ['Built', h.built], ['Crew', h.crew],
+    [h.pace ?? 'Top speed', speed], ['Wingspan', `${h.span} m (${Math.round(h.span / 0.3048)} ft)`], ['Engine', h.engine],
+  ];
+  $('aboutFigures').replaceChildren(...figures.map(([name, value]) => {
+    const cell = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd');
+    dt.textContent = name;
+    dd.textContent = value;
+    cell.append(dt, dd);
+    return cell;
+  }));
+  $('aboutMark').textContent = `Speed, size, crew and engine are for the ${h.mark}.`;
+  const lines = (tag: 'p' | 'li', texts: string[]) => texts.map((text) => Object.assign(document.createElement(tag), { textContent: text }));
+  $('aboutStory').replaceChildren(...lines('p', h.story));
+  $('aboutFacts').replaceChildren(...lines('li', h.facts));
+  ($('aboutWiki') as HTMLAnchorElement).href = `https://en.wikipedia.org/wiki/${encodeURI(h.wiki)}`;
+  // From a briefing the aircraft is already settled.
+  const pick = $('aboutPick') as HTMLButtonElement, lent = [$('campaign'), $('daily')].some((s) => !s.classList.contains('hidden'));
+  pick.classList.toggle('hidden', lent);
+  pick.disabled = !unlocked(id);
+  pick.textContent = pick.disabled ? `🔒 ${def.xp.toLocaleString()} XP` : 'CHOOSE THIS PLANE';
+  aboutEl.classList.remove('hidden');
+  aboutEl.querySelector('.modal')!.scrollTop = 0;
+}
+
+const closeAbout = (): void => aboutEl.classList.add('hidden');
+const leaf = (step: number): void => showAbout(SHELF[(SHELF.indexOf(reading) + step + SHELF.length) % SHELF.length]);
+$('aboutPrev').addEventListener('click', () => leaf(-1));
+$('aboutNext').addEventListener('click', () => leaf(1));
+$('aboutClose').addEventListener('click', closeAbout);
+$('aboutPick').addEventListener('click', () => {
+  pickPlane(reading);
+  closeAbout();
+  showSelected();
+});
+$('missionAbout').addEventListener('click', () => showAbout(briefed.plane));
+$('dailyAbout').addEventListener('click', () => showAbout(today().plane));
+
 function toggleFullscreen(): void {
   if (document.fullscreenElement) void document.exitFullscreen();
   else void document.documentElement.requestFullscreen();
@@ -656,6 +725,12 @@ $('fsBtn').addEventListener('click', toggleFullscreen);
 
 window.addEventListener('keydown', (e) => {
   if ((e.target as HTMLElement | null)?.tagName === 'INPUT') return;
+  if (!aboutEl.classList.contains('hidden')) {
+    if (e.key === 'Escape') closeAbout();
+    else if (e.key === 'ArrowLeft') leaf(-1);
+    else if (e.key === 'ArrowRight') leaf(1);
+    return;
+  }
   const sheets = [helpEl, $('campaign'), $('daily')];
   if (e.key === 'Escape') for (const s of sheets) s.classList.add('hidden');
   if (sheets.some((s) => !s.classList.contains('hidden')) || !$('debrief').classList.contains('hidden')) return; // a dialog is open

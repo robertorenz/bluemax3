@@ -342,6 +342,7 @@
       transition: filter 0.15s;
     }
     button:hover { filter: brightness(1.12); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; filter: none; }
     #fsBtn {
       background: transparent;
       border: 1px solid var(--panel-border);
@@ -392,6 +393,32 @@
     #dailyPlane { font-size: 18px; font-weight: 800; color: var(--accent); margin-bottom: 6px; }
     #dailyInfo { font-size: 13px; line-height: 1.6; margin-bottom: 16px; }
 
+    /* ---------- An aircraft's history ---------- */
+    #about .modal { width: 720px; padding: 26px 40px 36px; text-align: left; }
+    .about-head { display: flex; align-items: center; gap: 22px; margin-bottom: 16px; }
+    #aboutThumb { width: 220px; height: 128px; object-fit: contain; flex: none; }
+    #aboutName { font-size: 26px; letter-spacing: 1px; color: var(--accent); margin: 2px 0 4px; }
+    #aboutEra { font-size: 11px; font-weight: 700; letter-spacing: 1.5px; color: var(--steel); }
+    #aboutRole { font-size: 14px; color: var(--text-dim); line-height: 1.5; }
+    #aboutFigures { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--panel-border); border: 1px solid var(--panel-border); border-radius: 8px; overflow: hidden; margin-bottom: 6px; }
+    #aboutFigures div { background: var(--panel); padding: 8px 12px; }
+    #aboutFigures dt { font-size: 11px; color: var(--text-dim); }
+    #aboutFigures dd { font-size: 14px; font-weight: 700; line-height: 1.35; margin: 0; }
+    #aboutMark { font-size: 11px; color: var(--text-dim); margin-bottom: 14px; }
+    #aboutStory p { font-size: 15px; line-height: 1.6; margin-bottom: 10px; }
+    .about-facts { border-left: 3px solid var(--accent); padding: 2px 0 2px 16px; margin: 14px 0; }
+    .about-facts b { font-size: 13px; color: var(--accent); }
+    #aboutFacts { padding-left: 16px; font-size: 14px; line-height: 1.55; }
+    #aboutFacts li { margin-top: 4px; }
+    #aboutMore { font-size: 13px; margin-bottom: 18px; }
+    #aboutMore a { color: var(--steel); }
+    .about-btn {
+      position: absolute; top: 5px; right: 5px; width: 28px; height: 28px; padding: 0; margin: 0;
+      font: italic 700 15px/26px Georgia, serif; letter-spacing: 0; text-align: center;
+      color: var(--steel); background: var(--panel); border: 1px solid var(--panel-border); border-radius: 50%;
+    }
+    .about-btn:hover { color: var(--accent); border-color: var(--accent); filter: none; }
+
     /* ---------- Plane selection ---------- */
     #menu .modal { width: 680px; }
     #career { color: var(--accent) !important; font-weight: 700; letter-spacing: 1px; }
@@ -439,16 +466,15 @@
     .planes::-webkit-scrollbar { width: 8px; }
     .planes::-webkit-scrollbar-thumb { background: var(--panel-border); border-radius: 4px; }
     .plane-card {
+      position: relative;
       border: 1px solid var(--panel-border);
       border-radius: 8px;
       padding: 10px 8px 8px;
       cursor: pointer;
       transition: border-color 0.15s, background 0.15s;
     }
-    .plane-card.locked {
-      opacity: 0.65;
-      cursor: not-allowed;
-    }
+    .plane-card.locked { cursor: not-allowed; }
+    .plane-card.locked > :not(.about-btn) { opacity: 0.65; }
     .plane-card.locked .p-name::before { content: '🔒 '; font-size: 10px; }
     .p-special { font-size: 11px; color: var(--steel); line-height: 1.35; margin-top: 3px; }
     .p-lock { font-size: 10px; color: var(--accent); margin-top: 3px; letter-spacing: 0.5px; }
@@ -558,8 +584,13 @@
       .touch-buttons { right: 14px; bottom: 18px; gap: 12px; }
     }
     @media (max-width: 760px) {
-      #campaign .modal, #daily .modal, #debrief .modal { width: auto; max-width: calc(100vw - 20px); padding: 20px 16px; }
+      #campaign .modal, #daily .modal, #debrief .modal, #about .modal { width: auto; max-width: calc(100vw - 20px); padding: 20px 16px; }
       .missions { grid-template-columns: 1fr; }
+      .about-head { flex-direction: column; text-align: center; gap: 6px; }
+      #aboutThumb { width: 190px; height: 110px; }
+      #aboutName { font-size: 22px; }
+      #aboutFigures { grid-template-columns: repeat(2, 1fr); }
+      .about-btn { width: 34px; height: 34px; line-height: 32px; }
       #briefing { flex-direction: column; text-align: center; padding: 10px; gap: 6px; }
       #briefGoals { text-align: left; }
       .menu-buttons { gap: 8px; margin: 0 -16px -20px; bottom: -20px; padding: 12px 10px 14px; }
@@ -647,7 +678,7 @@
         <div class="hint">
           Bomb targets, dogfight at matching altitude, and watch your fuel —<br />
           line up with a runway and dive to touch down, refuel, and take off again.<br />
-          Some aircraft have tricks of their own: read their cards.
+          Some aircraft have tricks of their own: read their cards. Press ⓘ on a card for its real history.
         </div>
         <div class="menu-buttons">
           <button id="startBtn">▶&nbsp;&nbsp;TAKE OFF</button>
@@ -683,6 +714,7 @@
         </div>
         <div class="menu-buttons">
           <button id="missionBtn">▶&nbsp;&nbsp;FLY MISSION</button>
+          <button id="missionAbout" class="secondary">ⓘ&nbsp;&nbsp;ABOUT THE PLANE</button>
           <button id="campaignClose" class="secondary">✕&nbsp;&nbsp;CLOSE</button>
         </div>
       </div>
@@ -714,7 +746,32 @@
         <ol id="dailyList" class="scores"></ol>
         <div class="menu-buttons">
           <button id="dailyGo">▶&nbsp;&nbsp;FLY</button>
+          <button id="dailyAbout" class="secondary">ⓘ&nbsp;&nbsp;ABOUT THE PLANE</button>
           <button id="dailyClose" class="secondary">✕&nbsp;&nbsp;CLOSE</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="about" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="aboutName">
+      <div class="modal">
+        <div class="about-head">
+          <img id="aboutThumb" alt="" draggable="false" />
+          <div>
+            <div id="aboutEra"></div>
+            <h2 id="aboutName"></h2>
+            <div id="aboutRole"></div>
+          </div>
+        </div>
+        <dl id="aboutFigures"></dl>
+        <div id="aboutMark"></div>
+        <div id="aboutStory"></div>
+        <div class="about-facts"><b>Did you know?</b><ul id="aboutFacts"></ul></div>
+        <div id="aboutMore"><a id="aboutWiki" target="_blank" rel="noopener noreferrer">Read more on Wikipedia ↗</a></div>
+        <div class="menu-buttons">
+          <button id="aboutPrev" class="secondary" aria-label="Previous aircraft">◀</button>
+          <button id="aboutPick"></button>
+          <button id="aboutClose" class="secondary">✕&nbsp;&nbsp;CLOSE</button>
+          <button id="aboutNext" class="secondary" aria-label="Next aircraft">▶</button>
         </div>
       </div>
     </div>
