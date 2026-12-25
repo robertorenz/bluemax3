@@ -51,11 +51,13 @@ interface Shot<E, G> {
 }
 
 /** Where wingmen fly, measured from the leader. */
-const SLOTS = [[-13, 1.5, 9], [13, 1.5, 9], [-25, 3, 18]].map((v) => new THREE.Vector3(...v));
+const SLOTS = [[-13, 1.5, 9], [13, 1.5, 9], [-25, 3, 18], [25, 3, 18]].map((v) => new THREE.Vector3(...v));
 const FALL = 1.7; // seconds a guided bomb takes to arrive
 const BLAST = { rocket: 8, guided: 15 };
 /** The sonic boom reaches as far as enemies can be seen, and hurts what stands on the ground nearby. */
 const BOOM = { reach: 340, speed: 420, ground: 60, damage: 10 };
+/** At supersonic speed: the wave it sets out with, and how close to it aircraft and rounds are swept away. */
+const SHOCK = { reach: 130, foes: 46, rounds: 30, damage: 10 };
 const flat = (color: number) => new THREE.MeshLambertMaterial({ color });
 
 /** Where something at `at`, carried towards the camera at `drift`, will be when a shot from `from` can reach it. */
@@ -95,6 +97,7 @@ export class Ordnance<E extends Foe, G extends Mark> {
   private wingmen: { craft: Wingman; slot: THREE.Vector3; leaveAt: number; fireAt: number }[] = [];
   /** Until when the special rounds or the wingmen last. */
   private until = 0;
+  private nextWaveAt = 0;
   private hotUntil = 0;
   /** A sonic boom on its way out. */
   private wave: { at: THREE.Vector3; r: number; struck: Set<E> } | null = null;
@@ -123,6 +126,11 @@ export class Ordnance<E extends Foe, G extends Mark> {
     return Math.max(0, (this.until - this.world.now()) / 1000);
   }
 
+  /** How fast the world should go by: 1 unless a special changes it. */
+  get pace(): number {
+    return this.special?.kind === 'pace' && this.left > 0 ? this.special.factor : 1;
+  }
+
   rearm(): void {
     if (this.special && this.special.kind !== 'gunners') this.ready = this.special.charges;
   }
@@ -145,6 +153,7 @@ export class Ordnance<E extends Foe, G extends Mark> {
     while (this.queue.length && this.queue[0].at <= now) this.queue.shift()!.fire();
     this.fly(dt);
     this.spread(dt);
+    if (s?.kind === 'pace') this.cleave(flying);
     this.escort(dt, flying);
   }
 
@@ -220,6 +229,15 @@ export class Ordnance<E extends Foe, G extends Mark> {
           craft.group.position.copy(w.plane()).add(new THREE.Vector3(slot.x * 2.2, 9, 75));
           this.wingmen.push({ craft, slot, leaveAt: now + s.lasts * 1000, fireAt: now + 900 + i * 130 });
         });
+        return true;
+      case 'pace':
+        this.until = now + s.lasts * 1000;
+        w.say(s.factor > 1 ? `${s.name.toUpperCase()}: THROUGH THE SOUND BARRIER!` : `${s.name.toUpperCase()}: TIME SLOWS DOWN`);
+        if (s.factor > 1) {
+          this.nextWaveAt = now + 450;
+          w.shockwave(w.plane().clone(), SHOCK.reach, 0.5);
+          w.sound('boom');
+        }
         return true;
       case 'boom': {
         const at = w.plane().clone();
@@ -314,6 +332,19 @@ export class Ordnance<E extends Foe, G extends Mark> {
       w.tracer(from, aim.sub(from).normalize().multiplyScalar(230));
       if (i === 0) w.sound('gun'); // one voice for them all
     }
+  }
+
+  /** A supersonic dash sweeps aside whatever comes near. Landing ends it. */
+  private cleave(flying: boolean): void {
+    const w = this.world, p = w.plane();
+    if (!flying) this.until = 0;
+    if (this.pace <= 1) return;
+    if (w.now() > this.nextWaveAt) {
+      this.nextWaveAt = w.now() + 450;
+      w.shockwave(p.clone(), SHOCK.foes, 0.5); // as wide as what it sweeps away
+    }
+    w.hush(p, SHOCK.rounds);
+    for (const e of [...w.enemies()]) if (e.group.position.distanceTo(p) < SHOCK.foes + e.hitR) w.hit(e, SHOCK.damage, e.group.position.clone());
   }
 
   /** The boom strikes each aircraft as its front passes. */

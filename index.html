@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Blue Max</title>
+  <title>Wings Through Time</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     :root {
@@ -122,6 +122,7 @@
         padding: 20px 14px;
       }
       .modal h1 { font-size: 30px; letter-spacing: 6px; }
+      #menu .modal h1 { font-size: min(24px, 5.8vw); letter-spacing: 0.11em; }
       .modal h2 { font-size: 24px; }
       /* #menu: outranks the desktop rules further down */
       #menu .planes { grid-template-columns: repeat(2, 1fr); max-height: 38vh; }
@@ -309,10 +310,11 @@
     }
     .modal h1 {
       font-size: 44px;
-      letter-spacing: 10px;
+      letter-spacing: 6px;
       color: var(--accent);
       margin-bottom: 6px;
     }
+    #menu h1 { font-size: 36px; letter-spacing: 5px; }
     .modal h2 { font-size: 32px; letter-spacing: 3px; color: var(--danger); margin-bottom: 12px; }
     .modal .sub { color: var(--text-dim); font-size: 14px; margin-bottom: 22px; }
     .controls {
@@ -494,7 +496,7 @@
     .plane-card.locked .p-thumb { filter: grayscale(1); }
     /* Model style switch: classic blocks / detailed lofts / photoreal skins */
     .styles {
-      display: flex;
+      display: flex; flex-wrap: wrap;
       align-items: center;
       justify-content: center;
       gap: 6px;
@@ -656,8 +658,8 @@
 
     <div id="menu" class="overlay">
       <div class="modal">
-        <h1>BLUE MAX</h1>
-        <div class="sub">A modernized 2.5D homage to the 1983 classic</div>
+        <h1>WINGS THROUGH TIME</h1>
+        <div class="sub">From the Wright Flyer to the F-35: over a century of flight</div>
         <div id="career" class="sub"></div>
         <div id="styleBar" class="styles"></div>
         <div id="styleDesc" class="style-desc"></div>

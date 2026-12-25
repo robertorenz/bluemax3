@@ -2,8 +2,10 @@ import * as THREE from 'three';
 import { Kit } from './scenery/kit';
 import { makeParachute } from './pickups';
 
-/** Peaceful work: supply drops, mail through a storm, and picking people up off the water. */
-export type JobKind = 'supply' | 'mail' | 'rescue';
+/** Peaceful work: supply drops, mail through a storm, picking people up off the water, and flying a famous sea crossing again. */
+export type JobKind = 'supply' | 'mail' | 'rescue' | 'crossing';
+/** A sea crossing: its length on the map, and in this world's metres. */
+export interface Crossing { from: string; to: string; km: number; run: number }
 export type SpotKind = 'dropzone' | 'raft';
 
 /** Somewhere on the map a job has to be done. */
@@ -22,6 +24,12 @@ export interface JobWorld {
   storm(on: boolean): void;
   /** Keep airfields away until the mail has gone some distance, then have one ready. */
   fields(waitMs: number): void;
+  /** Head for the open sea and stay there, or make for land with an airfield on it. */
+  sea(on: boolean): void;
+  /** Nothing but water below. */
+  offshore(): boolean;
+  /** A boss is about: a crossing waits until it has gone. */
+  busy(): boolean;
   earn(points: number, text: string): void;
   /** One delivery or rescue made. */
   did(kind: JobKind): void;
@@ -30,9 +38,10 @@ export interface JobWorld {
   say(text: string): void;
 }
 
-const NEED: Record<JobKind, number> = { supply: 3, mail: 1, rescue: 2 };
+const NEED: Record<JobKind, number> = { supply: 3, mail: 1, rescue: 2, crossing: 1 };
 const LEG = 2700;       // metres the mail has to travel
 const MAIL_TIME = 100;  // seconds to be on time
+const LANDFALL = 750;   // metres from the far shore at which it comes into sight
 const BULL = 8, NEAR = 22, ALONGSIDE = 46;
 const GREEN = 0x5fe05a, CANVAS = 0xff7a1a; // orange shows up on grass and on snow alike
 
@@ -94,18 +103,22 @@ export class Jobs {
   private stage: 'collect' | 'carry' = 'collect';
   private left = 0;
   private lateAt = 0;
+  private route: Crossing | null = null;
+  /** It has rested on a carrier on the way over. */
+  private stopped = false;
   /** People are on their way over the water to the aircraft. */
   boarding = false;
 
   constructor(private world: JobWorld) {}
 
   /** `round`: the jobs that come up in turn; none for aircraft that only fight. */
-  reset(round: JobKind[], wait = 4): void {
+  reset(round: JobKind[], route: Crossing | null = null): void {
+    this.route = route;
     this.kind = null;
     this.boarding = false;
     this.round = round;
     this.turn = 0;
-    this.rest = round.length > 1 ? wait : 20;
+    this.rest = round.length > 1 ? 4 : route ? 7 : 20;
     this.spots = [];
   }
 
@@ -119,6 +132,13 @@ export class Jobs {
     this.stage = 'collect';
     this.boarding = false;
     if (kind === 'mail') w.fields(2500);
+    if (kind === 'crossing' && this.route) {
+      this.left = this.route.run;
+      this.stopped = false;
+      w.sea(true);
+      w.say(`🌊 ${this.name(this.route)}: HEAD OUT TO SEA`);
+      return;
+    }
     w.say(kind === 'supply' ? '📦 NEW JOB: DROP SUPPLIES ON THE CROSS' : kind === 'mail' ? '✉ NEW JOB: LAND AND COLLECT THE MAIL' : '🛟 MAYDAY! LAND ON THE WATER BY THE RAFT');
   }
 
@@ -127,28 +147,40 @@ export class Jobs {
     const count = this.need > 1 ? ` (${this.have}/${this.need})` : '';
     if (this.kind === 'supply') return `📦 DROP SUPPLIES ON THE CROSS${count}`;
     if (this.kind === 'rescue') return `🛟 LAND BESIDE THE RAFT${count}`;
+    if (this.kind === 'crossing' && this.route) {
+      const { run, km } = this.route;
+      return `🌊 ${this.name(this.route)} · ${this.stage === 'collect' ? 'HEAD OUT TO SEA' : this.left > LANDFALL ? `${Math.ceil((this.left / run) * km).toLocaleString()} KM TO GO` : 'LAND ON THE AIRFIELD'}`;
+    }
     if (this.kind !== 'mail') return null;
     if (this.stage === 'collect') return `✉ LAND TO COLLECT THE MAIL${count}`;
     const late = Math.ceil((this.lateAt - this.world.now()) / 1000);
     return `✉ ${this.left > 0 ? `${(this.left / 1000).toFixed(1)} KM TO GO` : 'LAND TO DELIVER'} · ${late > 0 ? `${late}s` : 'LATE'}`;
   }
 
-  /** Buffeting while the mail goes through the storm, in metres a second. */
+  private name(r: Crossing): string {
+    return `${r.from} TO ${r.to}`.toUpperCase();
+  }
+
+  /** Buffeting while the mail goes through the storm, and a lighter sea wind on a crossing, in metres a second. */
   gust(): { x: number; y: number } {
-    if (this.kind !== 'mail' || this.stage !== 'carry') return { x: 0, y: 0 };
-    const t = this.world.now() * 0.001;
-    return { x: Math.sin(t * 0.9) * 11 + Math.sin(t * 2.3) * 7, y: Math.sin(t * 1.4) * 2.6 + Math.sin(t * 3.1) * 1.6 };
+    if (this.stage !== 'carry' || (this.kind !== 'mail' && (this.kind !== 'crossing' || this.left <= 0))) return { x: 0, y: 0 };
+    const t = this.world.now() * 0.001, k = this.kind === 'mail' ? 1 : 0.4;
+    return { x: k * (Math.sin(t * 0.9) * 11 + Math.sin(t * 2.3) * 7), y: k * (Math.sin(t * 1.4) * 2.6 + Math.sin(t * 3.1) * 1.6) };
   }
 
   update(dt: number, afloat: boolean): void {
     const w = this.world, now = w.now(), p = w.plane();
     if (!this.kind) {
-      if (!this.round.length || (this.rest -= dt) > 0) return;
+      if (!this.round.length || (this.rest -= dt) > 0 || (this.route && w.busy())) return;
       this.begin(this.round[this.turn++ % this.round.length]);
       return;
     }
     if (this.kind === 'mail') {
       if (this.stage === 'carry') this.left = Math.max(0, this.left - w.scroll() * dt);
+      return;
+    }
+    if (this.kind === 'crossing') {
+      this.cross(dt);
       return;
     }
     this.spots = this.spots.filter((s) => w.exists(s.spot));
@@ -186,6 +218,24 @@ export class Jobs {
     }
   }
 
+  private cross(dt: number): void {
+    const w = this.world;
+    if (this.stage === 'collect') {
+      w.sea(true);
+      if (!w.offshore()) return;
+      this.stage = 'carry';
+      w.say(`🌊 OPEN SEA. NEXT STOP: ${this.route!.to.toUpperCase()}`);
+    } else if (this.left > 0) {
+      const before = this.left;
+      this.left = Math.max(0, before - w.scroll() * dt);
+      if (this.left > LANDFALL) w.sea(true);
+      else if (before > LANDFALL) {
+        w.sea(false);
+        w.say('🔭 LAND AHEAD!');
+      }
+    }
+  }
+
   /** A crate has come down. True if it was meant for somebody. */
   landed(at: THREE.Vector3): boolean {
     if (this.kind !== 'supply') return false;
@@ -200,8 +250,16 @@ export class Jobs {
   }
 
   /** The wheels are on an airfield or a deck. */
-  touchdown(): void {
+  touchdown(ship = false): void {
     const w = this.world;
+    if (this.kind === 'crossing' && this.stage === 'carry') {
+      if (ship) this.stopped = true;
+      if (ship || this.left > LANDFALL) return;
+      const r = this.route!;
+      this.count(Math.round(r.run / 200) * 100, `🏁 ${this.name(r)}${this.stopped ? '' : ', NON-STOP'}!`);
+      this.route = { ...r, from: r.to, to: r.from }; // the next one is the way back
+      return;
+    }
     if (this.kind !== 'mail') return;
     if (this.stage === 'collect') {
       this.stage = 'carry';

@@ -466,6 +466,17 @@ export class Game {
       this.nextWeatherAt = this.now + (on ? 120000 : 40000);
     },
     fields: (wait) => { this.nextRunwayAt = this.now + wait; },
+    sea: (on) => {
+      if (!on) {
+        this.currentBiome = 'meadow';
+        this.seaFor = 0;
+        this.nextBiomeAt = this.now + 60000;
+        this.nextRunwayAt = this.now;
+      } else if (this.currentBiome !== 'ocean') this.seaFor ||= 60000;
+      else this.nextBiomeAt = Math.max(this.nextBiomeAt, this.now + 30000);
+    },
+    busy: () => this.boss.active,
+    offshore: () => [PLAYER_Z - 60, PLAYER_Z, PLAYER_Z + 40].every((z) => this.shoreAt(z) > LATERAL_RANGE),
     earn: (points, text) => {
       this.award(points);
       this.showAlert(text);
@@ -475,17 +486,20 @@ export class Game {
       this.killTally[kind] = (this.killTally[kind] ?? 0) + 1;
       this.note('job', [kind]);
       if (kind === 'rescue') this.emitAchv('lifeguard', 'Lifeguard', 800);
+      if (kind === 'crossing') this.emitAchv('ocean-crossing', 'Across the Water', 1000);
       if (kind === 'mail') this.emitAchv('postman', 'Neither Snow nor Rain', 800);
     },
     finished: (kind) => {
       if (this.run) return;
       this.award(500);
       if (kind === 'supply') this.emitAchv('good-samaritan', 'Good Samaritan', 800);
-      if (kind !== 'mail') this.pickups.release(this.player.position.clone().add(new THREE.Vector3(0, 2, -190)), this.pickPrize());
+      if (kind !== 'mail' && kind !== 'crossing') this.pickups.release(this.player.position.clone().add(new THREE.Vector3(0, 2, -190)), this.pickPrize());
     },
     say: (text) => this.showAlert(text),
   });
   private nextGiftAt = 0;
+  /** Crates of a stick still to go out of the door. */
+  private giftsLeft = 0;
   /** The campaign mission being flown: which goal is next, and how much of it is done. */
   private run: { mission: Mission; at: number; have: number } | null = null;
   private daily: Daily | null = null;
@@ -1068,8 +1082,11 @@ export class Game {
 
   /** Civil aircraft carry supplies where others have a special weapon. */
   private dropSupplies(): void {
-    if (this.def.era !== 'civil' || !this.keys.has('x') || this.now < this.nextGiftAt || this.alt < 4) return;
-    this.nextGiftAt = this.now + 1100;
+    if (this.def.era !== 'civil' || this.alt < 4) return;
+    const next = this.giftsLeft > 0 && this.now >= this.nextGiftAt;
+    if (!next && (!this.keys.has('x') || this.giftsLeft > 0 || this.now < this.nextGiftAt)) return;
+    this.giftsLeft = (next ? this.giftsLeft : this.def.stick ?? 1) - 1;
+    this.nextGiftAt = this.now + (this.giftsLeft > 0 ? 190 : 1100);
     const p = this.player.position, mesh = makeSupplies();
     mesh.position.set(p.x, p.y - 1, p.z);
     this.scene.add(mesh);
@@ -1089,7 +1106,7 @@ export class Game {
     if (plane && plane !== this.planeType) this.choosePlane(plane);
     this.run = order.mission ? { mission: order.mission, at: 0, have: 0 } : null;
     this.daily = order.daily ?? null;
-    this.dailyPick = this.wonAt = this.nextGiftAt = 0;
+    this.dailyPick = this.wonAt = this.nextGiftAt = this.giftsLeft = 0;
     this.endAt = this.daily ? this.now + DAILY_SECONDS * 1000 : Infinity;
     // Clear any leftover entities from the previous sortie.
     for (const e of this.enemies) this.dropPlane(e.group);
@@ -1157,7 +1174,7 @@ export class Game {
       this.nextBossAt = this.now + 90000;
       this.bossDue = this.daily.boss;
     }
-    this.jobs.reset(this.run || this.daily ? [] : this.def.era === 'civil' ? (this.def.floats ? ['rescue', 'supply', 'mail'] : ['supply', 'mail']) : this.def.floats ? ['rescue'] : []);
+    this.jobs.reset(this.run || this.daily ? [] : this.def.crossing ? ['crossing'] : this.def.era === 'civil' ? (this.def.floats ? ['rescue', 'supply', 'mail'] : ['supply', 'mail']) : this.def.floats ? ['rescue'] : [], this.def.crossing);
     this.pickObjective(true);
     document.getElementById('objective')?.classList.remove('hidden');
     this.player.position.set(0, this.alt, PLAYER_Z);
@@ -1264,8 +1281,8 @@ export class Game {
     // A hovering plane rises clear before it moves off; the gunship holds its target in view while it circles.
     const still = this.pad && (this.mode === 'landing' || (this.pad === 'hover' && this.alt < 5));
     if (this.orbit) this.speedFactor = THREE.MathUtils.clamp((PLAYER_Z - this.orbit.group.position.z) / 40, 0, 1);
-    else this.speedFactor = THREE.MathUtils.damp(this.speedFactor, still ? (this.pad === 'deck' ? SHIP_SPEED / WORLD_SPEED : 0) : this.mode === 'landing' ? 0.35 : 1, still ? this.padBrake : 2.5, dt);
-    if (still || this.orbit) this.delaySpawns(dt * 1000 * (1 - this.speedFactor));
+    else this.speedFactor = THREE.MathUtils.damp(this.speedFactor, still ? (this.pad === 'deck' ? SHIP_SPEED / WORLD_SPEED : 0) : this.mode === 'landing' ? 0.35 : this.mode === 'flying' ? this.ordnance.pace : 1, still ? this.padBrake : 2.5, dt);
+    if (still || this.orbit || this.ordnance.pace !== 1) this.delaySpawns(dt * 1000 * (1 - this.speedFactor));
 
     if (this.state === 'playing') {
       const throttle =
@@ -1289,9 +1306,10 @@ export class Game {
       this.updateFuel(dt);
       this.updateSpawns();
       this.updateBoss(dt);
-      this.updateEnemies(dt);
+      const calm = this.slowMotion(dt);
+      this.updateEnemies(dt * calm);
       this.updateGroundObjs(dt);
-      this.updateBullets(dt);
+      this.updateBullets(dt * calm);
       this.updateBombs(dt);
       this.ordnance.update(dt, this.keys.has('x'), this.mode === 'flying');
       this.pickups.update(dt, this.mode === 'flying');
@@ -1538,6 +1556,18 @@ export class Game {
     this.audio.setSiren(this.siren);
   }
 
+  /** How fast others move while a special slows the world down, 1 being normal; they shoot as much slower. */
+  private slowMotion(dt: number): number {
+    const calm = this.mode === 'flying' && this.ordnance.pace < 1 ? THREE.MathUtils.clamp(this.speedFactor, 0, 1) : 1;
+    if (calm < 1) {
+      const wait = dt * 1000 * (1 - calm);
+      this.nextEnemyAt += wait;
+      for (const e of this.enemies) e.fireAt += wait;
+      for (const o of this.groundObjs) o.fireAt += wait;
+    }
+    return calm;
+  }
+
   /** Hold back everything due to appear on the ground while the ground itself stands still. */
   private delaySpawns(ms: number): void {
     this.nextGroundAt += ms;
@@ -1614,7 +1644,7 @@ export class Game {
     this.showAlert('⚓ DECK LANDING!  +500');
     this.audio.chime([74, 79], 0.1);
     this.emitAchv('tailhook', 'Tailhook', 1000);
-    this.jobs.touchdown();
+    this.jobs.touchdown(true);
     this.note('land', ['deck']);
   }
 
@@ -1782,7 +1812,7 @@ export class Game {
       return;
     }
     if (this.mode === 'flying') this.hud.refuel.classList.add('hidden');
-    this.fuel -= (this.burning ? 1.7 : 1.3) * dt; // a holed tank leaks
+    this.fuel -= (this.burning ? 1.7 : 1.3) * (this.def.thirst ?? 1) * dt; // a holed tank leaks
 
     if (this.fuel <= 0) {
       this.fuel = 0;
@@ -1908,8 +1938,8 @@ export class Game {
     if (this.now > this.nextRunwayAt) {
       // If targets are blocking the lane right now, retry shortly instead.
       this.nextRunwayAt = this.spawnGroundObj('runway')
-        ? this.now + 15000 + Math.random() * 9000
-        : this.now + 4000;
+        ? this.now + (this.jobs.kind === 'crossing' ? 9000 : 15000 + Math.random() * 9000)
+        : this.now + (this.jobs.kind === 'crossing' ? 700 : 4000); // somebody is looking for one
     }
     // Canyons and railways check first so rivers/roads don't monopolize the lane slot.
     if (this.now > this.nextCanyonAt) {
@@ -1978,7 +2008,7 @@ export class Game {
 
   /** Every few minutes something huge turns up. */
   private callBoss(): void {
-    if (this.boss.active || this.now < this.nextBossAt || this.mode !== 'flying') return;
+    if (this.boss.active || this.now < this.nextBossAt || this.mode !== 'flying' || this.jobs.kind === 'crossing') return;
     const gunship = !!this.def.broadside;
     this.bossDue ??= !gunship && Math.random() < 0.4 ? 'battleship' : this.foe ? 'fortress' : 'airship';
     if (this.bossDue === 'battleship') {

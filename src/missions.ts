@@ -73,7 +73,7 @@ const BOSS: Record<BossKind, string> = { airship: 'BRING DOWN THE GIANT AIRSHIP'
 export function goalText(g: Goal): string {
   if (g.do === 'boss') return BOSS[g.boss];
   if (g.do === 'land') return g.on === 'deck' ? 'LAND ON THE CARRIER' : 'LAND ON A RUNWAY';
-  if (g.do === 'job') return g.job === 'mail' ? 'CARRY THE MAIL THROUGH THE STORM' : g.job === 'rescue' ? `RESCUE ${g.need} CREWS` : `DROP ${g.need} LOADS OF SUPPLIES`;
+  if (g.do === 'job') return g.job === 'crossing' ? 'CROSS THE SEA' : g.job === 'mail' ? 'CARRY THE MAIL THROUGH THE STORM' : g.job === 'rescue' ? `RESCUE ${g.need} CREWS` : `DROP ${g.need} LOADS OF SUPPLIES`;
   const [one, many] = THINGS[g.key] ?? [g.key.toUpperCase(), g.key.toUpperCase()];
   return `DESTROY ${g.need > 1 ? `${g.need} ${many}` : one}`;
 }

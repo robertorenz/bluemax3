@@ -268,7 +268,7 @@ function planeCard(def: PlaneDef): HTMLElement {
   desc.className = 'p-desc';
   desc.textContent = `${def.year} · ${def.desc}`;
   card.append(icon, name, desc);
-  const special = SPECIALS[def.id]?.blurb ?? (def.era === 'civil' ? `Jobs: ${def.floats ? 'water rescues, ' : ''}supply drops, storm mail` : '');
+  const special = SPECIALS[def.id]?.blurb ?? (def.crossing ? `Job: ${def.crossing.from} to ${def.crossing.to}, ${def.crossing.km.toLocaleString()} km non-stop over the sea` : def.era === 'civil' ? `Jobs: ${def.floats ? 'water rescues, ' : ''}supply drops, storm mail` : '');
   if (special) {
     const line = document.createElement('div');
     line.className = 'p-special';
@@ -475,7 +475,7 @@ const KILL_LABELS: Record<string, string> = {
   depot: 'Fuel depots', windmill: 'Windmills', castle: 'Castles', train: 'Train cars',
   hangar: 'Hangars', tower: 'Control towers', parked: 'Parked planes',
   lighthouse: 'Lighthouses', warship: 'Warships', boss: 'Bosses',
-  supply: 'Supplies delivered', mail: 'Mail runs', rescue: 'Crews rescued',
+  supply: 'Supplies delivered', mail: 'Mail runs', rescue: 'Crews rescued', crossing: 'Sea crossings',
 };
 
 /** Sortie report, biggest hauls first. */

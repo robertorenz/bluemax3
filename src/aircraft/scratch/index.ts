@@ -55,6 +55,16 @@ import { BEAVER } from './beaver';
 import { CARAVAN } from './caravan';
 import { KINGAIR } from './kingair';
 import { LEARJET } from './learjet';
+import { WRIGHT } from './wright';
+import { BLERIOT } from './bleriot';
+import { SPIRIT } from './spirit';
+import { HURRICANE } from './hurricane';
+import { IL2 } from './il2';
+import { DC3 } from './dc3';
+import { X1 } from './x1';
+import { MIRAGE3 } from './mirage3';
+import { F35 } from './f35';
+import { CONCORDE } from './concorde';
 import { aced } from './ace';
 
 /** Every scratch-built aircraft, in every style. */
@@ -113,6 +123,16 @@ export const SCRATCH: Record<Airframe, (style: Style) => PlaneModel> = {
   caravan: (s) => assemble(CARAVAN, s),
   kingair: (s) => assemble(KINGAIR, s),
   learjet: (s) => assemble(LEARJET, s),
+  wright: (s) => assemble(WRIGHT, s),
+  bleriot: (s) => assemble(BLERIOT, s),
+  spirit: (s) => assemble(SPIRIT, s),
+  hurricane: (s) => assemble(HURRICANE, s),
+  il2: (s) => assemble(IL2, s),
+  dc3: (s) => assemble(DC3, s),
+  x1: (s) => assemble(X1, s),
+  mirage3: (s) => assemble(MIRAGE3, s),
+  f35: (s) => assemble(F35, s),
+  concorde: (s) => assemble(CONCORDE, s),
 };
 
 /** The same fighters in an enemy ace's red and black. */

@@ -10,6 +10,7 @@ export type Special = { name: string; /** Shown on the hangar card. */ blurb: st
     | { kind: 'guided'; salvo: number }
     | { kind: 'carpet'; salvo: number }
     | { kind: 'boom' }
+    | { kind: 'pace'; /** How fast the world goes by meanwhile: over 1 is a dash behind a shock wave, under 1 slows everything but you. */ factor: number; lasts: number }
     | { kind: 'wingmen'; /** How many join you, and for how many seconds. */ salvo: number; lasts: number }
     | { kind: 'rounds'; /** Seconds the guns fire hotter for. */ lasts: number }
   ))
@@ -39,6 +40,7 @@ const rounds = (name: string): Special => ({
 });
 
 export const SPECIALS: Partial<Record<PlaneType, Special>> = {
+  wright: { kind: 'pace', name: 'Kitty Hawk wind', factor: 0.42, lasts: 8, charges: 1, reload: 20, blurb: 'Kitty Hawk wind: slows everything but you for 8 seconds' },
   eindecker: bombs('Hand grenades', 14),
   dr1: wingmen('Flying Circus', 2),
   albatros: rounds('Phosphorus rounds'),
@@ -55,6 +57,8 @@ export const SPECIALS: Partial<Record<PlaneType, Special>> = {
   catalina: gunners('Blister gunners', 340),
   tbf: gunners('Turret gunner', 340),
   b17: gunners('Gunners all round', 300, true),
+  hurricane: wingmen('Big Wing', 4),
+  il2: groundRockets('RS-132 rockets', 8),
   spitfire: rounds('De Wilde rounds'),
   bf109: wingmen('Schwarm', 3),
   zero: shells('20 mm cannon', 4),
@@ -70,6 +74,7 @@ export const SPECIALS: Partial<Record<PlaneType, Special>> = {
   mig15: shells('37 mm cannon', 3, 4, 5),
   f4: missiles('Sparrow', 2),
   mig21: missiles('Atoll', 1, 4, 6),
+  mirage3: missiles('Matra R.530', 2, 3, 8),
   f14: missiles('Phoenix', 6, 1, 15),
   f15: missiles('Sidewinder', 2),
   f16: missiles('Sidewinder', 2, 3, 8),
@@ -78,7 +83,10 @@ export const SPECIALS: Partial<Record<PlaneType, Special>> = {
   f22: missiles('AMRAAM', 4, 2, 9),
   harrier: groundRockets('Hydra rockets', 14),
   f117: guided('Laser-guided bombs', 2),
+  f35: guided('Small Diameter Bombs', 4),
   b2: guided('Satellite-guided bombs', 8),
   b52: { kind: 'carpet', name: 'Carpet bombing', salvo: 44, charges: 1, reload: 20, blurb: 'Carpet bombing: 44 extra bombs in one long run' },
+  x1: { kind: 'pace', name: 'Rocket burn', factor: 2.3, lasts: 6, charges: 1, reload: 15, blurb: 'Rocket burn: 6 seconds of supersonic flight behind a shock wave that clears the way' },
+  concorde: { kind: 'pace', name: 'Mach 2', factor: 1.9, lasts: 10, charges: 1, reload: 20, blurb: 'Mach 2: 10 seconds of supersonic flight behind a shock wave that clears the way' },
   sr71: { kind: 'boom', name: 'Sonic boom', charges: 1, reload: 14, blurb: 'Sonic boom: a shock wave that downs every aircraft in sight' },
 };

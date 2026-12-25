@@ -521,4 +521,94 @@ export const HISTORY: Record<string, History> = {
     ],
     facts: ['In 1976 the golfer Arnold Palmer flew its sister, the Learjet 36, around the world in 57 hours and 26 minutes.', 'The US Air Force bought it as the C-21.'],
   },
+  wright: {
+    maker: 'Wright Cycle Company', country: 'United States', role: 'First powered aeroplane', mark: '1903 Flyer', flew: 'December 1903', built: '1', crew: '1',
+    engine: 'Wright 4-cylinder, 12 hp', kmh: 48, span: 12.29, wiki: 'Wright_Flyer',
+    story: [
+      'Two brothers who ran a bicycle shop did what governments and professors had failed to do. On 17 December 1903, on a windy beach in North Carolina, Orville Wright flew for 12 seconds and covered 37 metres. That is less than the wingspan of a jumbo jet.',
+      'They flew four times that day, and the last flight lasted 59 seconds. Then a gust of wind picked the Flyer up and rolled it over. It never flew again.',
+    ],
+    facts: ['No car engine was light enough, so their mechanic, Charlie Taylor, built one from scratch.', 'They tossed a coin for the first try, three days earlier. Wilbur won it, but that attempt failed.', 'The pilot lay on his stomach and steered by moving his hips, which twisted the wings.'],
+  },
+  bleriot: {
+    maker: 'Louis Blériot', country: 'France', role: 'Pioneer monoplane', mark: 'Type XI', flew: 'January 1909', built: 'More than 100', crew: '1',
+    engine: 'Anzani 3-cylinder, 25 hp', kmh: 76, span: 7.79, wiki: 'Blériot_XI',
+    story: [
+      'On 25 July 1909 Louis Blériot flew from Calais to Dover in 36 and a half minutes, without a compass. It was the first aeroplane flight across the English Channel, and it won him a prize of £1,000.',
+      'The landing broke the propeller and the wheels, but it made his fortune. Two months later he had orders for 103 aircraft, and his schools went on to train about half of all the pilots licensed in France before the First World War.',
+    ],
+    facts: ['A London newspaper announced: "Britain is no longer an island."', 'One built in 1909 still makes short hops in England. It is the oldest aircraft in the world that can fly.'],
+  },
+  spirit: {
+    maker: 'Ryan Airlines', country: 'United States', role: 'Long-distance record breaker', mark: 'NYP', flew: 'April 1927', built: '1', crew: '1',
+    engine: 'Wright Whirlwind J-5C, 223 hp', kmh: 214, span: 14.02, wiki: 'Spirit_of_St._Louis',
+    story: [
+      'In May 1927 Charles Lindbergh, a 25-year-old who flew the post, took off from New York alone. He landed in Paris 33 and a half hours later. Nobody had made the crossing alone before, and he became one of the most famous people in the world.',
+      'The aircraft was designed and built for him in about 60 days. It was really a flying fuel tank: the biggest tanks sat in front of the pilot, so there was no front window at all.',
+    ],
+    facts: ['To look ahead he used a periscope, or leaned out of a side window.', 'He took no radio, to save weight.', 'The aircraft was hard to keep steady. He wrote that this helped him to stay awake.'],
+  },
+  hurricane: {
+    maker: 'Hawker', country: 'United Kingdom', role: 'Fighter', mark: 'Mk II', flew: 'November 1935', built: '14,487', crew: '1',
+    engine: 'Rolls-Royce Merlin XX V12, 1,185 hp', kmh: 547, span: 12.19, wiki: 'Hawker_Hurricane',
+    story: [
+      'The Spitfire got the glory, but the Hurricane did most of the work. In the Battle of Britain in 1940 it caused about 60 per cent of the German losses.',
+      'It was a new fighter built in an old way, with a frame of metal tubes covered in wood and fabric. That made it simple to build, and quick to mend at the airfield.',
+    ],
+    facts: ['Cannon shells could pass right through the fabric without exploding.', 'Some were fired from ships by catapult to protect convoys. With nowhere to land, the pilot had to come down in the sea.'],
+  },
+  il2: {
+    maker: 'Ilyushin', country: 'Soviet Union', role: 'Ground attack', mark: 'Il-2M', flew: 'October 1939', built: '36,183', crew: '2',
+    engine: 'Mikulin AM-38F V12, 1,720 hp', kmh: 410, span: 14.6, wiki: 'Ilyushin_Il-2',
+    story: [
+      'The front of the Il-2 is a tub of steel armour, with the engine, the fuel and the pilot inside. The armour is not bolted on: it is the body of the aircraft. That let it attack at low level through fire that brought others down.',
+      'Together with its successor, the Il-10, it is the most-produced military aircraft in history.',
+    ],
+    facts: ['When a factory fell behind, Stalin wrote that the Red Army needed the Il-2 "like the air it breathes, like the bread it eats".', 'The rear gunner sat outside the armoured tub, and was about four times as likely to be hit as the pilot.', 'Soldiers called it the flying tank.'],
+  },
+  dc3: {
+    maker: 'Douglas', country: 'United States', role: 'Airliner', mark: 'DC-3A', flew: 'December 1935', built: '16,079, military versions included', crew: '2, plus 21 to 32 passengers',
+    engine: '2 × Pratt & Whitney Twin Wasp, 1,200 hp each', kmh: 339, pace: 'Cruising speed', span: 29, wiki: 'Douglas_DC-3',
+    story: [
+      'The DC-3 was one of the first airliners that could make money from passengers alone, without being paid to carry the post. It crossed the United States overnight, with only three stops.',
+      'In the Second World War more than 10,000 were built for the US forces, as the C-47 and under other names. Afterwards the surplus ones started airlines all over the world.',
+    ],
+    facts: ['It began as a sleeper with 14 beds, after a very long phone call from the head of American Airlines.', 'It first flew on 17 December 1935, 32 years to the day after the Wright brothers.', 'About 150 were still flying in 2023.'],
+  },
+  x1: {
+    maker: 'Bell', country: 'United States', role: 'Rocket research aircraft', mark: 'X-1', flew: 'January 1946', built: '7', crew: '1',
+    engine: 'Reaction Motors XLR11 rocket', kmh: 1600, span: 8.53, wiki: 'Bell_X-1',
+    story: [
+      'Nobody knew whether an aircraft could be controlled at the speed of sound. The X-1 was shaped like a rifle bullet, because bullets were known to fly steadily at that speed.',
+      'On 14 October 1947 a B-29 bomber dropped it over the California desert. Chuck Yeager lit the rocket and reached Mach 1.06, the first person to fly faster than sound in level flight. With its fuel gone, the X-1 glided down to a dry lake.',
+    ],
+    facts: ['Yeager had broken two ribs falling from a horse two nights before. He told a friend, not his bosses, and closed the hatch with a piece of broom handle.', 'He named it Glamorous Glennis, after his wife.'],
+  },
+  mirage3: {
+    maker: 'Dassault', country: 'France', role: 'Fighter', mark: 'IIIE', flew: 'November 1956', built: '1,422', crew: '1',
+    engine: 'SNECMA Atar 09C jet with afterburner', kmh: 2350, mach: 2.2, span: 8.22, wiki: 'Dassault_Mirage_III',
+    story: [
+      'In October 1958 a Mirage III became the first Western European aircraft to pass Mach 2 in level flight. Its thin triangular wing needed no tailplane, which kept it small and light.',
+      'It made France a leading seller of fighters. Israel, Australia, South Africa, Pakistan, Switzerland and Argentina all flew it, and it became famous in the Six-Day War of 1967.',
+    ],
+    facts: ['It could carry a rocket motor under its tail as well as its jet, for a faster climb.', 'Australia and Switzerland built their own.'],
+  },
+  f35: {
+    maker: 'Lockheed Martin', country: 'United States', role: 'Stealth strike fighter', mark: 'F-35B', flew: 'December 2006', built: 'More than 1,400 of all versions', crew: '1',
+    engine: 'Pratt & Whitney F135 jet with afterburner, driving a lift fan', kmh: 1976, mach: 1.6, span: 10.7, wiki: 'Lockheed_Martin_F-35_Lightning_II',
+    story: [
+      'There are three versions: the A for ordinary runways, the B that can land straight down, and the C for aircraft carriers. The B went into service first, with the US Marines in 2015.',
+      'To hover, it swings its tail pipe down and opens doors behind the cockpit. A shaft from the engine turns a big fan there, so that air pushes down at the front as well as the back.',
+    ],
+    facts: ['The pilot has no display on the dashboard glass. Speed, height and targets appear inside the helmet, wherever the pilot looks.', 'Six cameras around the aircraft feed the helmet too, by day and by night.', 'Its name honours two older Lightnings: the American P-38 and a British jet.'],
+  },
+  concorde: {
+    maker: 'Sud Aviation and British Aircraft Corporation', country: 'France and United Kingdom', role: 'Supersonic airliner', mark: 'Concorde', flew: 'March 1969', built: '20', crew: '3, plus 92 to 120 passengers',
+    engine: '4 × Rolls-Royce/SNECMA Olympus 593 jets with afterburners', kmh: 2179, mach: 2.04, span: 25.6, wiki: 'Concorde',
+    story: [
+      'Concorde carried passengers at twice the speed of sound for 27 years. From Paris to New York took under three and a half hours, when other airliners needed eight.',
+      'It used a lot of fuel, and its sonic boom kept it to routes over the sea, so only Air France and British Airways ever bought it. One crashed in Paris in July 2000, killing 113 people, and the last ones retired in 2003.',
+    ],
+    facts: ['The air heated it so much that it grew by up to 30 centimetres in flight.', 'The long nose tilts down for landing, so that the pilots can see the runway.', 'The record from New York to London is 2 hours, 52 minutes and 59 seconds, set in 1996.'],
+  },
 };

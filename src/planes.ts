@@ -3,12 +3,14 @@ import type { PlaneForm } from './models';
 
 /** The sections of the hangar, in the order they are shown. */
 export const ERAS = [
+  { id: 'pioneer', label: 'The Pioneers', short: 'PIONEERS', years: '1903–1914' },
   { id: 'ww1', label: 'World War I', short: 'WWI', years: '1914–1918' },
   { id: 'interwar', label: 'Between the Wars', short: '1930s', years: '1919–1938' },
   { id: 'ww2', label: 'World War II', short: 'WWII', years: '1939–1945' },
   { id: 'coldwar', label: 'Korea to Vietnam', short: 'COLD WAR', years: '1947–1973' },
   { id: 'modern', label: 'Modern Jets', short: 'MODERN', years: '1974 on' },
-  { id: 'civil', label: 'Civil Aircraft', short: 'CIVIL', years: 'Light and business' },
+  { id: 'record', label: 'Record Breakers', short: 'RECORDS', years: 'First, fastest, farthest' },
+  { id: 'civil', label: 'Civil Aircraft', short: 'CIVIL', years: 'Light, business and airline' },
 ] as const;
 export type Era = (typeof ERAS)[number]['id'];
 
@@ -36,6 +38,12 @@ export interface PlaneDef {
   hover?: boolean;
   /** A flying boat: it can set down on the sea, lakes and rivers. */
   floats?: boolean;
+  /** A famous sea crossing it can fly again: its length on the map, and in this world's metres. */
+  crossing?: { from: string; to: string; km: number; run: number };
+  /** Share of the usual fuel it burns. */
+  thirst?: number;
+  /** Supplies it drops at once, one behind the other. */
+  stick?: number;
   /** Few bombs, but each is a ten-ton one. */
   giant?: boolean;
   /** Its guns point out of the port side, and it circles what it shoots at. */
@@ -55,6 +63,14 @@ export type PlaneType = string;
  * approximation differs from the real planform).
  */
 export const PLANES: PlaneDef[] = [
+  { id: 'wright', label: 'Wright Flyer', year: 1903, era: 'pioneer', desc: 'Where it all began: 12 horsepower and a pilot lying on his stomach',
+    form: { airframe: 'wright', fuselage: 'slim', nose: 'flat', nation: 'us', era: 'ww2', gear: 'open', wings: [] },
+    steer: 40, climb: 11, dive: 13, bombs: 14, gunMs: 170,
+    body: 0xe2d8bd, wing: 0xd3c7a8, detail: 0x8f673c, xp: 0 },
+  { id: 'bleriot', label: 'Blériot XI', year: 1909, era: 'pioneer', desc: 'First across the English Channel',
+    form: { airframe: 'bleriot', fuselage: 'slim', nose: 'flat', nation: 'fr', era: 'ww2', gear: 'open', wings: [] },
+    steer: 47, climb: 11.5, dive: 16, bombs: 18, gunMs: 160, thirst: 0.55, crossing: { from: 'Calais', to: 'Dover', km: 37, run: 2600 },
+    body: 0xd9c48d, wing: 0xc8b27a, detail: 0x9a7040, xp: 1500 },
   { id: 'eindecker', label: 'Fokker Eindecker', year: 1915, era: 'ww1', desc: 'Fast steering, weak climb',
     form: { airframe: 'eindecker', fuselage: 'box', nose: 'flat', nation: 'de', dihedral: 0.02, guns: true, era: 'ww1', livery: 'linen', tail: 'comma',
       wings: [{ y: 0.95, span: 10.8, chord: 2.1 }] },
@@ -132,6 +148,14 @@ export const PLANES: PlaneDef[] = [
       wings: [{ y: 0.55, span: 9.4, chord: 2.0, planform: 'taper', taper: 0.5 }] },
     steer: 58, climb: 15, dive: 22, bombs: 28, gunMs: 115,
     body: 0x4a6b4a, wing: 0x87a06b, detail: 0x2f4a2f, xp: 25000 },
+  { id: 'hurricane', label: 'Hawker Hurricane', year: 1937, era: 'ww2', desc: 'Did most of the work in the Battle of Britain: steady, tough and hard-hitting',
+    form: { airframe: 'hurricane', fuselage: 'slim', nose: 'spinner', nation: 'uk', era: 'ww2', gear: 'retract', wings: [] },
+    steer: 56, climb: 15.5, dive: 21, bombs: 32, gunMs: 100,
+    body: 0x4f5e43, wing: 0x7f6c4c, detail: 0xb4c2aa, xp: 27500 },
+  { id: 'il2', label: 'Il-2 Sturmovik', year: 1941, era: 'ww2', desc: 'The flying tank: its armour is worth 5 lives',
+    form: { airframe: 'il2', fuselage: 'slim', nose: 'spinner', nation: 'ussr', era: 'ww2', gear: 'retract', wings: [] },
+    steer: 47, climb: 13.5, dive: 21, bombs: 42, gunMs: 115, lives: 5,
+    body: 0x5c6e45, wing: 0x836e4e, detail: 0xb0342a, xp: 42000 },
   { id: 'spitfire', label: 'Spitfire Mk I', year: 1938, era: 'ww2', desc: 'Legendary handling',
     form: { airframe: 'spitfire', fuselage: 'slim', nose: 'spinner', canopy: 'closed', scoop: true, nation: 'uk', dihedral: 0.08, exhaust: true,
       era: 'ww2', livery: 'raf', tail: 'rounded', finScale: 1.1, gear: 'retract', blades: 3,
@@ -281,6 +305,27 @@ export const PLANES: PlaneDef[] = [
     form: { airframe: 'f22', fuselage: 'slim', nose: 'spinner', nation: 'us', era: 'ww2', gear: 'retract', wings: [] },
     steer: 75, climb: 22, dive: 29.5, bombs: 38, gunMs: 68,
     body: 0x7b8790, wing: 0x5a656e, detail: 0xa9b3b9, xp: 225000 },
+  { id: 'mirage3', label: 'Mirage III', year: 1961, era: 'coldwar', desc: 'French delta: the first in Western Europe to pass Mach 2 in level flight',
+    form: { airframe: 'mirage3', fuselage: 'slim', nose: 'spinner', nation: 'fr', era: 'ww2', gear: 'retract', wings: [] },
+    steer: 62, climb: 21, dive: 28, bombs: 30, gunMs: 82,
+    body: 0x52634f, wing: 0x6b7d8f, detail: 0xa8301f, xp: 98000 },
+  { id: 'f35', label: 'F-35B Lightning II', year: 2015, era: 'modern', desc: 'Stealth fighter that sets down on any open ground',
+    form: { airframe: 'f35', fuselage: 'slim', nose: 'spinner', nation: 'us', era: 'ww2', gear: 'retract', wings: [] },
+    steer: 66, climb: 20, dive: 27, bombs: 40, gunMs: 74, hover: true,
+    body: 0x6f7981, wing: 0x646e76, detail: 0x8f999f, xp: 215000 },
+  // Record breakers
+  { id: 'spirit', label: 'Spirit of St. Louis', year: 1927, era: 'record', desc: 'New York to Paris alone and without a stop: sips its fuel',
+    form: { airframe: 'spirit', fuselage: 'slim', nose: 'radial', nation: 'us', era: 'ww2', gear: 'open', wings: [] },
+    steer: 46, climb: 12, dive: 16, bombs: 20, gunMs: 145, thirst: 0.4, crossing: { from: 'New York', to: 'Paris', km: 5800, run: 5200 },
+    body: 0xc6cbcd, wing: 0xb2b8bb, detail: 0x1b1c1e, xp: 8000 },
+  { id: 'x1', label: 'Bell X-1', year: 1947, era: 'record', desc: 'First through the sound barrier',
+    form: { airframe: 'x1', fuselage: 'slim', nose: 'spinner', nation: 'us', era: 'ww2', gear: 'retract', wings: [] },
+    steer: 57, climb: 20, dive: 28, bombs: 16, gunMs: 100,
+    body: 0xe2701c, wing: 0xcc6216, detail: 0xefe9dc, xp: 60000 },
+  { id: 'concorde', label: 'Concorde', year: 1969, era: 'record', desc: 'A hundred passengers across the Atlantic at twice the speed of sound',
+    form: { airframe: 'concorde', fuselage: 'slim', nose: 'spinner', nation: 'uk', era: 'ww2', gear: 'retract', wings: [] },
+    steer: 49, climb: 18, dive: 25, bombs: 36, gunMs: 95, lives: 4,
+    body: 0xf4f4f1, wing: 0xe0e2e2, detail: 0x1c2f57, xp: 140000 },
   // Civil types
   { id: 'cub', label: 'Piper J-3 Cub', year: 1938, era: 'civil', desc: 'Everybody\'s first aeroplane: slow, light and quick to turn',
     form: { airframe: 'cub', fuselage: 'slim', nose: 'flat', nation: 'us', era: 'ww2', gear: 'open', wings: [] },
@@ -310,6 +355,10 @@ export const PLANES: PlaneDef[] = [
     form: { airframe: 'kingair', fuselage: 'slim', nose: 'spinner', nation: 'us', era: 'ww2', gear: 'retract', wings: [] },
     steer: 53, climb: 17, dive: 23, bombs: 40, gunMs: 115,
     body: 0xf2f2ef, wing: 0xdfe2e2, detail: 0x18324f, xp: 27000 },
+  { id: 'dc3', label: 'Douglas DC-3', year: 1935, era: 'civil', desc: 'The airliner that made flying pay: drops supplies three at a time',
+    form: { airframe: 'dc3', fuselage: 'slim', nose: 'radial', nation: 'us', era: 'ww2', gear: 'retract', wings: [] },
+    steer: 44, climb: 13, dive: 18, bombs: 44, gunMs: 130, lives: 4, stick: 3,
+    body: 0xc7cdd0, wing: 0xb4bbbf, detail: 0x1f4e79, xp: 22000 },
   { id: 'learjet', label: 'Learjet 35', year: 1973, era: 'civil', desc: 'Business jet that climbs like a fighter',
     form: { airframe: 'learjet', fuselage: 'slim', nose: 'spinner', nation: 'us', era: 'ww2', gear: 'retract', wings: [] },
     steer: 64, climb: 20.5, dive: 27, bombs: 28, gunMs: 95,
@@ -344,6 +393,10 @@ export const JET_VOICES: Partial<Record<PlaneType, JetVoice>> = {
   f117: { whine: 2600, hiss: 0.6, roar: 0.6, burner: 0 }, // shrouded exhausts, no afterburner
   sr71: { whine: 2400, hiss: 1.1, roar: 1.3, burner: 1.2 },
   b52: { whine: 1700, hiss: 0.9, roar: 1.3, burner: 0 }, // eight big fans: a deep rumble
+  mirage3: { whine: 2350, hiss: 1, roar: 1.1, burner: 1 },
+  f35: { whine: 2700, hiss: 1.15, roar: 1.25, burner: 1 }, // the most powerful engine in any fighter
+  x1: { whine: 900, hiss: 1.4, roar: 1.35, burner: 1.3 }, // a rocket: all roar, no turbine
+  concorde: { whine: 2500, hiss: 1.1, roar: 1.35, burner: 1.1 },
   b2: { whine: 2200, hiss: 0.6, roar: 0.75, burner: 0 }, // buried and muffled
 };
 
@@ -352,7 +405,7 @@ export type Foe = 'zero' | 'bf109' | 'corsair' | 'mig15' | 'f86' | 'mig21' | 'f4
 const RIVALS: Partial<Record<PlaneType, Foe>> = { mig15: 'f86', mig21: 'f4', su27: 'f15' };
 const AXIS = ['bf109', 'stuka', 'he111', 'zero', 'me262', 'ho229'];
 /** Types that fought over Europe rather than the Pacific. */
-const EUROPE = ['gladiator', 'i16', 'spitfire', 'p38', 'p51', 'p47', 'mosquito', 'b17', 'lancaster'];
+const EUROPE = ['gladiator', 'i16', 'spitfire', 'hurricane', 'il2', 'p38', 'p51', 'p47', 'mosquito', 'b17', 'lancaster'];
 export function foeOf(def: PlaneDef): Foe | null {
   if (RIVALS[def.id]) return RIVALS[def.id]!;
   if (AXIS.includes(def.id)) return 'corsair';
